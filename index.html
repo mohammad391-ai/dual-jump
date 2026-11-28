@@ -1,0 +1,2984 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dual Jump | دوئل جامپ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Persian & Arcade Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Vazirmatn:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050714;
+      font-family: 'Vazirmatn', sans-serif;
+      color: #ffffff;
+    }
+
+    .font-arcade {
+      font-family: 'Orbitron', 'Vazirmatn', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    @media (min-width: 768px) {
+      #desktop-controls { display: flex; }
+      #touch-zone-hints { display: none !important; }
+    }
+
+    .desktop-control { min-width: 145px; cursor: pointer; touch-action: manipulation; }
+    .desktop-control:active { transform: scale(0.96); }
+    #toast-box { left: auto; right: 1rem; top: 1rem; transform: none; max-width: min(80vw, 360px); }
+    #toast-msg { white-space: normal; text-align: right; }
+    @media (max-width: 767px) {
+      #toast-box { right: .65rem; top: .65rem; max-width: 78vw; }
+    }
+
+    .glass-panel {
+      background: rgba(11, 15, 34, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .neon-btn-primary {
+      background: linear-gradient(135deg, #00f2fe 0%, #4facfe 50%, #a855f7 100%);
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.5), 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+
+    .neon-btn-primary:active {
+      transform: scale(0.95);
+    }
+
+    .neon-btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.15s ease;
+    }
+
+    .neon-btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .neon-btn-secondary:active {
+      transform: scale(0.96);
+    }
+
+    .title-glow {
+      text-shadow: 0 0 22px rgba(0, 242, 254, 0.85), 0 0 50px rgba(168, 85, 247, 0.6);
+    }
+
+    @keyframes pulseFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-5px) scale(1.02); }
+    }
+
+    .animate-float {
+      animation: pulseFloat 2.8s ease-in-out infinite;
+    }
+
+    @keyframes forkPulse {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+
+    .animate-fork {
+      animation: forkPulse 0.8s ease-in-out infinite;
+    }
+
+    @keyframes rotatePhone {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-90deg); }
+    }
+
+    .animate-rotate-phone {
+      animation: rotatePhone 2s ease-in-out infinite;
+    }
+
+    /* Portrait Orientation Prompt on Small Mobile Screens */
+    #rotate-overlay {
+      display: none;
+    }
+    @media screen and (orientation: portrait) and (max-width: 767px) {
+      #rotate-overlay {
+        display: flex;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Portrait Device Rotation Prompt -->
+  <div id="rotate-overlay" class="fixed inset-0 z-[100] bg-slate-950/95 backdrop-blur-xl flex-col items-center justify-center p-6 text-center gap-4">
+    <div class="w-16 h-16 rounded-2xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-3xl animate-rotate-phone">
+      📱
+    </div>
+    <h2 class="text-xl font-black text-white">لطفاً گوشی را افقی بچرخانید</h2>
+    <p class="text-xs text-slate-300 max-w-xs leading-relaxed">
+      بازی Dual Jump برای حالت افقی (Landscape) طراحی شده است تا با دو دست همزمان بپرید و مسیر را تغییر دهید!
+    </p>
+  </div>
+
+  <!-- 3D WebGL Canvas -->
+  <div id="game-container"></div>
+
+  <!-- Floating Toast & Near-Miss Banner -->
+  <div id="toast-box" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-3">
+    <div id="toast-msg" class="glass-panel px-5 py-1.5 rounded-full text-xs sm:text-sm font-black text-cyan-200 border border-cyan-400/50 shadow-lg whitespace-nowrap">
+      پیام سیستم
+    </div>
+  </div>
+
+  <!-- Desktop controls: dedicated buttons for jump and lane switching -->
+  <div id="desktop-controls" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 hidden items-center gap-4 pointer-events-none">
+    <button id="desktop-left" type="button" class="desktop-control glass-panel pointer-events-auto rounded-2xl px-6 py-3 font-black text-white border border-emerald-400/50" aria-label="پرش">⬆️ پرش</button>
+    <button id="desktop-right" type="button" class="desktop-control glass-panel pointer-events-auto rounded-2xl px-6 py-3 font-black text-white border border-cyan-400/50" aria-label="تغییر مسیر">↔️ تغییر مسیر</button>
+  </div>
+
+  <!-- Y-Split Branching Road Warning Banner -->
+  <div id="fork-banner" class="fixed top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden flex-col items-center gap-1 w-full max-w-md px-4">
+    <div class="glass-panel px-4 py-2 rounded-2xl border border-amber-400/60 text-center animate-fork w-full">
+      <div class="text-xs font-black text-amber-300">⚠️ دوراهی جاده پیش رو! مسیر را انتخاب کنید</div>
+      <div class="flex justify-between items-center text-[11px] font-bold mt-1 pt-1 border-t border-white/10">
+        <span class="text-cyan-300">⬅️ پیچ به چپ: مسیر آبی (ایمن و فنی)</span>
+        <span class="text-amber-400">پیچ به راست: مسیر طلایی (پرجایزه) ➡️</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IN-GAME HUD (LANDSCAPE) ==================== -->
+  <div id="hud-layer" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between p-3 sm:p-5">
+    <!-- Top Bar -->
+    <div class="w-full max-w-5xl mx-auto flex items-start justify-between gap-2">
+      <!-- Pause & Crystals -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-pause" aria-label="توقف بازی" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-white hover:bg-white/15 active:scale-90 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1.5"/>
+            <rect x="14" y="4" width="4" height="16" rx="1.5"/>
+          </svg>
+        </button>
+
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-bold text-cyan-300">
+          <span class="text-base">💎</span>
+          <span id="hud-crystals" class="font-arcade">0</span>
+        </div>
+      </div>
+
+      <!-- Center Score & Phase Badge -->
+      <div class="flex flex-col items-center text-center -mt-1">
+        <div class="flex items-center gap-2">
+          <div id="hud-stage-badge" class="px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 transition-colors duration-500">
+            فاز ۱: شبکه سایبری
+          </div>
+          <div id="hud-route-tag" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold hidden">
+            مسیر طلایی فعال
+          </div>
+        </div>
+        <div id="hud-score" class="font-arcade text-3xl sm:text-4xl font-black tracking-wider text-white drop-shadow-[0_2px_12px_rgba(0,242,254,0.65)]">
+          0
+        </div>
+      </div>
+
+      <!-- Best Score -->
+      <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2">
+        <span class="text-[11px] text-slate-300 font-semibold hidden sm:inline">رکورد:</span>
+        <div class="flex items-center gap-1 text-amber-400 font-arcade font-bold text-sm">
+          <span>👑</span>
+          <span id="hud-best">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Power-ups Bars (Compact Landscape Row) -->
+    <div id="powerup-bars" class="w-full max-w-xl mx-auto flex flex-wrap justify-center gap-2">
+      <div id="pu-shield" class="hidden glass-panel px-3 py-1 rounded-xl items-center gap-2 border-cyan-400/50 text-xs font-bold text-cyan-300">
+        <span>🛡️ حفاظ انرژی فعال</span>
+      </div>
+
+      <div id="pu-magnet" class="hidden glass-panel px-3 py-1 rounded-xl items-center gap-2 border-fuchsia-400/50 text-xs font-bold text-fuchsia-300">
+        <span>🧲 مغناطیس:</span>
+        <span id="pu-magnet-sec" class="font-arcade">8.0s</span>
+      </div>
+
+      <div id="pu-double" class="hidden glass-panel px-3 py-1 rounded-xl items-center gap-2 border-amber-400/50 text-xs font-bold text-amber-300">
+        <span>⚡ امتیاز ۲x:</span>
+        <span id="pu-double-sec" class="font-arcade">8.0s</span>
+      </div>
+
+      <div id="pu-surge" class="hidden glass-panel px-3 py-1 rounded-xl items-center gap-2 border-emerald-400/50 text-xs font-bold text-emerald-300">
+        <span>🚀 شتاب نوری:</span>
+        <span id="pu-surge-sec" class="font-arcade">5.0s</span>
+      </div>
+    </div>
+
+    <!-- Dual-Zone Control Hints (Bottom Left = Jump, Bottom Right = Switch Lane) -->
+    <div id="touch-zone-hints" class="w-full flex items-end justify-between px-2 pb-1 opacity-85 transition-opacity duration-700">
+      <div class="glass-panel px-3.5 py-2 rounded-2xl border border-emerald-400/40 flex items-center gap-2 text-emerald-300">
+        <span class="text-lg">⬆️</span>
+        <div class="flex flex-col text-right">
+          <span class="text-xs font-black">لمس نیمه چپ</span>
+          <span class="text-[10px] text-emerald-100/80">پرش عمودی از روی موانع</span>
+        </div>
+      </div>
+
+      <div class="glass-panel px-3.5 py-2 rounded-2xl border border-cyan-400/40 flex items-center gap-2 text-cyan-300">
+        <div class="flex flex-col text-left">
+          <span class="text-xs font-black">لمس نیمه راست</span>
+          <span class="text-[10px] text-cyan-100/80">جابه‌جایی چپ و راست</span>
+        </div>
+        <span class="text-lg">↔️</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== START MENU OVERLAY (LANDSCAPE OPTIMIZED) ==================== -->
+  <div id="menu-start" class="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-b from-slate-950/65 via-slate-950/35 to-slate-950/85">
+    <!-- Top Stats Bar -->
+    <div class="w-full max-w-5xl mx-auto flex items-center justify-between">
+      <div class="glass-panel px-3.5 py-1.5 rounded-2xl flex items-center gap-2">
+        <span class="text-base">💎</span>
+        <span id="menu-crystals" class="font-arcade font-bold text-cyan-300 text-sm">0</span>
+      </div>
+
+      <div id="menu-active-skin-badge" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-xs font-bold">
+        <span>🔮</span>
+        <span id="menu-equipped-name">گوی نئونی</span>
+      </div>
+
+      <div class="glass-panel px-3.5 py-1.5 rounded-2xl flex items-center gap-2">
+        <span class="text-base">👑</span>
+        <span class="text-xs text-slate-300">رکورد:</span>
+        <span id="menu-best" class="font-arcade font-bold text-amber-400 text-sm">0</span>
+      </div>
+    </div>
+
+    <!-- Center Landscape Two-Column Layout -->
+    <div class="w-full max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-center my-auto">
+      <!-- Title & Dual-Zone Visual Guide -->
+      <div class="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-right">
+        <h1 class="font-arcade text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white title-glow animate-float">
+          DUAL JUMP
+        </h1>
+        <p class="text-slate-300 text-xs sm:text-sm mt-1.5 font-medium">
+          مسیر سه‌بعدی پیوسته با کنترل همزمان پرش و تغییر لاین!
+        </p>
+
+        <!-- Dual-Thumb Control Guide Card -->
+        <div class="mt-3 glass-panel p-3 rounded-2xl grid grid-cols-2 gap-3 w-full max-w-md border border-white/15">
+          <div class="bg-emerald-500/10 border border-emerald-400/30 rounded-xl p-2.5 flex items-center gap-2.5">
+            <span class="text-xl">⬆️</span>
+            <div class="text-right">
+              <div class="text-xs font-black text-emerald-300">نیمه چپ صفحه</div>
+              <div class="text-[10px] text-slate-300">پرش عمودی (یا کلید W / ↑)</div>
+            </div>
+          </div>
+          <div class="bg-cyan-500/10 border border-cyan-400/30 rounded-xl p-2.5 flex items-center gap-2.5">
+            <span class="text-xl">↔️</span>
+            <div class="text-right">
+              <div class="text-xs font-black text-cyan-300">نیمه راست صفحه</div>
+              <div class="text-[10px] text-slate-300">تغییر لاین (یا Space / ← →)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="md:col-span-5 flex flex-col gap-2.5 w-full max-w-sm mx-auto">
+        <label for="start-player-name" class="text-xs font-bold text-slate-200">نام بازیکن (اجباری)</label>
+        <input id="start-player-name" maxlength="24" autocomplete="nickname" class="w-full rounded-xl bg-slate-950/80 border border-cyan-400/40 px-3 py-2.5 text-white text-sm outline-none focus:border-cyan-300" placeholder="نامت را وارد کن" />
+        <p id="start-name-error" class="hidden text-xs text-rose-300">برای شروع بازی، ابتدا نامت را وارد کن.</p>
+        <button id="btn-start" class="neon-btn-primary w-full py-3.5 rounded-2xl text-slate-950 font-black text-lg tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+          <span>شروع بازی</span>
+          <svg class="w-5 h-5 rotate-180" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+          </svg>
+        </button>
+
+        <button id="btn-open-record" class="neon-btn-secondary w-full py-2.5 rounded-2xl font-bold text-sm text-amber-200 flex items-center justify-center gap-2 cursor-pointer">
+          <span>🏆</span><span>رکورد من</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-open-skins" class="neon-btn-secondary py-3 px-3 rounded-2xl font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="text-base">🔮</span>
+            <span>گوی‌ها (۱۲)</span>
+          </button>
+          <button id="btn-open-settings" class="neon-btn-secondary py-3 px-3 rounded-2xl font-bold text-xs sm:text-sm text-white flex items-center justify-center gap-1.5 cursor-pointer">
+            <span class="text-base">⚙️</span>
+            <span>تنظیمات</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-1"></div>
+  </div>
+
+  <!-- ==================== PAUSE OVERLAY ==================== -->
+  <div id="menu-pause" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-xs p-5 rounded-3xl flex flex-col items-center text-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-xl">
+        ⏸️
+      </div>
+      <h2 class="text-xl font-black text-white">بازی متوقف شد</h2>
+
+      <div class="w-full flex flex-col gap-2 mt-1">
+        <button id="btn-resume" class="neon-btn-primary w-full py-3 rounded-2xl text-slate-950 font-black text-sm cursor-pointer">
+          ادامه بازی
+        </button>
+        <button id="btn-pause-restart" class="neon-btn-secondary w-full py-2.5 rounded-2xl text-white font-bold text-xs cursor-pointer">
+          شروع مجدد
+        </button>
+        <button id="btn-pause-home" class="neon-btn-secondary w-full py-2.5 rounded-2xl text-slate-300 font-bold text-xs cursor-pointer">
+          منوی اصلی
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME OVER OVERLAY (LANDSCAPE) ==================== -->
+  <div id="menu-gameover" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-md p-5 rounded-3xl flex flex-col items-center text-center gap-3 relative overflow-hidden">
+      <div id="go-new-record-badge" class="hidden px-4 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 text-slate-950 font-black text-xs shadow-lg animate-bounce">
+        🎉 رکورد جدید ثبت شد! 🎉
+      </div>
+
+      <h2 class="text-2xl font-black text-white">پایان بازی</h2>
+
+      <div class="w-full bg-slate-900/75 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div class="flex flex-col items-center border-l border-white/10">
+            <span class="text-[11px] text-slate-400">امتیاز نهایی</span>
+            <span id="go-score" class="font-arcade text-2xl sm:text-3xl font-black text-cyan-300">0</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span class="text-[11px] text-slate-400">بهترین رکورد</span>
+            <span id="go-best" class="font-arcade text-xl sm:text-2xl font-bold text-amber-400">0</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1 text-right pt-1 border-t border-white/10">
+          <div class="flex justify-between text-[10px] text-slate-300">
+            <span>پیشرفت نسبت به رکورد</span>
+            <span id="go-progress-pct" class="font-arcade font-bold text-cyan-300">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="go-progress-bar" class="h-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 rounded-full transition-all duration-700" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-white/5 rounded-xl py-1.5 px-2 flex items-center justify-center gap-2">
+            <span class="text-[10px] text-slate-400">کریستال:</span>
+            <span class="font-arcade text-xs font-bold text-cyan-300" id="go-crystals">+0</span>
+          </div>
+          <div class="bg-white/5 rounded-xl py-1.5 px-2 flex items-center justify-center gap-2">
+            <span class="text-[10px] text-slate-400">عبور میلی‌متری:</span>
+            <span class="font-arcade text-xs font-bold text-fuchsia-300" id="go-nearmiss">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="w-full grid grid-cols-2 gap-2.5 mt-1">
+        <button id="btn-restart" class="neon-btn-primary py-3 rounded-2xl text-slate-950 font-black text-base cursor-pointer">
+          بازی دوباره 🔄
+        </button>
+        <button id="btn-go-home" class="neon-btn-secondary py-3 rounded-2xl text-slate-200 font-bold text-sm cursor-pointer">
+          منوی اصلی
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PERSONAL RECORD SHARE MODAL ==================== -->
+  <div id="modal-record" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-xl p-4 sm:p-5 rounded-3xl flex flex-col gap-3 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-black text-white">🏆 رکورد من</h3>
+          <p class="text-xs text-slate-300">رکوردت رو به دوستات نشون بده و دعوتشون کن!</p>
+        </div>
+        <button id="btn-close-record" class="neon-btn-secondary w-9 h-9 rounded-xl text-white" aria-label="بستن">✕</button>
+      </div>
+      <label class="text-xs font-bold text-slate-300" for="record-player-name">نام بازیکن</label>
+      <input id="record-player-name" maxlength="24" value="بازیکن" class="w-full rounded-xl bg-slate-950/70 border border-cyan-400/30 px-3 py-2.5 text-white text-sm outline-none focus:border-cyan-300" placeholder="نامت رو وارد کن" />
+      <canvas id="record-poster" width="1200" height="675" class="w-full rounded-2xl border border-cyan-400/30" style="aspect-ratio:16/9"></canvas>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-save-record-image" class="neon-btn-primary py-3 rounded-xl text-slate-950 font-black text-sm">⬇️ ذخیرهٔ عکس</button>
+        <button id="btn-share-record-image" class="neon-btn-secondary py-3 rounded-xl text-white font-bold text-sm">📤 اشتراک‌گذاری</button>
+      </div>
+      <p id="record-share-note" class="text-[11px] text-slate-400 text-center">عکس شامل نام و بهترین امتیاز ذخیره‌شدهٔ توست.</p>
+    </div>
+  </div>
+
+  <!-- ==================== BALL SKINS & ABILITIES MODAL (12 SKINS) ==================== -->
+  <div id="modal-skins" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-3xl p-4 rounded-3xl flex flex-col gap-3 max-h-[90vh]">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-white">گوی‌ها و قدرت‌های ویژه (۱۲ گوی)</h3>
+          <p class="text-[11px] text-slate-300">هر گوی دارای قابلیت منحصربه‌فرد در پرش، سرعت یا امتیاز است</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-fuchsia-500/15 border border-fuchsia-400/30 px-2.5 py-1 rounded-xl flex items-center gap-1 text-xs font-bold text-fuchsia-300" title="مجموع عبور میلی‌متری">
+            <span>⚡</span>
+            <span id="skins-nearmiss-total" class="font-arcade">0</span>
+          </div>
+          <div class="bg-cyan-500/15 border border-cyan-400/30 px-3 py-1 rounded-xl flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+            <span>💎</span>
+            <span id="skins-crystal-balance" class="font-arcade">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable 12-Skin Roster (3 Columns in Landscape) -->
+      <div id="skins-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto pr-1 py-1">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <button id="btn-close-skins" class="neon-btn-secondary w-full py-2.5 rounded-2xl font-bold text-xs sm:text-sm text-white cursor-pointer">
+        تأیید و بستن
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL ==================== -->
+  <div id="modal-settings" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-xs p-5 rounded-3xl flex flex-col gap-3">
+      <h3 class="text-lg font-black text-white text-center">تنظیمات بازی</h3>
+
+      <div class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between bg-white/5 p-3 rounded-2xl border border-white/10">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔊</span>
+            <span class="text-xs font-bold">افکت‌های صوتی</span>
+          </div>
+          <button id="toggle-sfx" class="w-11 h-6 rounded-full bg-cyan-500 p-1 transition-colors cursor-pointer flex items-center">
+            <div class="w-4 h-4 rounded-full bg-white shadow transform transition-transform"></div>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-white/5 p-3 rounded-2xl border border-white/10">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🎵</span>
+            <span class="text-xs font-bold">موسیقی پس‌زمینه</span>
+          </div>
+          <button id="toggle-music" class="w-11 h-6 rounded-full bg-cyan-500 p-1 transition-colors cursor-pointer flex items-center">
+            <div class="w-4 h-4 rounded-full bg-white shadow transform transition-transform"></div>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-white/5 p-3 rounded-2xl border border-white/10">
+          <div class="flex items-center gap-2">
+            <span class="text-base">📳</span>
+            <span class="text-xs font-bold">لرزش موبایل</span>
+          </div>
+          <button id="toggle-vibe" class="w-11 h-6 rounded-full bg-cyan-500 p-1 transition-colors cursor-pointer flex items-center">
+            <div class="w-4 h-4 rounded-full bg-white shadow transform transition-transform"></div>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-close-settings" class="neon-btn-primary w-full py-2.5 rounded-2xl text-slate-950 font-black text-xs mt-1 cursor-pointer">
+        تأیید و بازگشت
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * DUAL JUMP - LANDSCAPE 3D ENDLESS ARCADE RUNNER
+     * Features:
+     * - Landscape-first dual-thumb controls:
+     *     Left Half Tap / W / Up Arrow  => Vertical Jump over low hurdles & lasers
+     *     Right Half Tap / Space / Arrows => Switch Left/Right Lanes
+     * - True Physical Y-Fork Branching Roads:
+     *     Left Branch curves sharply left in 3D (Safe Cyan Technical Route)
+     *     Right Branch curves sharply right in 3D (High-Risk Gold 3x Bonus Route)
+     * - 12 Cross-Free Glossy Ball Skins with Unique Powers & Steep Economy
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. PERSISTENT STORAGE & 12 BALL SKINS ROSTER
+    // ----------------------------------------------------------------------------
+    const STORAGE_KEY = 'dual_jump_save_v3';
+
+    const BALL_SKINS = [
+      {
+        id: 'neon_orb',
+        name: 'گوی نئونی',
+        unlockType: 'free',
+        cost: 0,
+        perkDesc: 'متعادل و استاندارد',
+        primary: 0x00f2fe,
+        emissive: 0x0077b6,
+        trail: 0x00f2fe,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #e0fbfc 0%, #00f2fe 45%, #023e8a 100%)',
+        stats: { crystalMult: 1.0, scoreMult: 1.0, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.0, jumpBoost: 1.0 }
+      },
+      {
+        id: 'crimson_ember',
+        name: 'اخگر سرخ',
+        unlockType: 'crystals',
+        cost: 2500,
+        perkDesc: '+۱۵٪ کریستال بیشتر در طول بازی',
+        primary: 0xf43f5e,
+        emissive: 0x9f1239,
+        trail: 0xfb7185,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #ffe4e6 0%, #f43f5e 48%, #881337 100%)',
+        stats: { crystalMult: 1.15, scoreMult: 1.0, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.0, jumpBoost: 1.0 }
+      },
+      {
+        id: 'emerald_guardian',
+        name: 'زمرد محافظ',
+        unlockType: 'crystals',
+        cost: 6000,
+        perkDesc: 'شروع هر بازی با ۱ سپر محافظ رایگان',
+        primary: 0x10b981,
+        emissive: 0x065f46,
+        trail: 0x34d399,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #d1fae5 0%, #10b981 48%, #064e3b 100%)',
+        stats: { crystalMult: 1.0, scoreMult: 1.0, startShield: true, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.0, jumpBoost: 1.0 }
+      },
+      {
+        id: 'golden_bolt',
+        name: 'صاعقه طلایی',
+        unlockType: 'crystals',
+        cost: 12000,
+        perkDesc: '+۳۵٪ کریستال بیشتر از هر جمع‌آوری',
+        primary: 0xfbbf24,
+        emissive: 0xb45309,
+        trail: 0xfde047,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #fef9c3 0%, #fbbf24 48%, #92400e 100%)',
+        stats: { crystalMult: 1.35, scoreMult: 1.0, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.0, jumpBoost: 1.0 }
+      },
+      {
+        id: 'phantom_violet',
+        name: 'شبح بنفش',
+        unlockType: 'nearmiss',
+        target: 100,
+        perkDesc: 'شعاع برخورد ۲۰٪ کوچک‌تر (هیت‌باکس بخشنده‌تر)',
+        primary: 0xa855f7,
+        emissive: 0x581c87,
+        trail: 0xc084fc,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #f3e8ff 0%, #a855f7 48%, #3b0764 100%)',
+        stats: { crystalMult: 1.0, scoreMult: 1.0, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 0.80, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.15, jumpBoost: 1.05 }
+      },
+      {
+        id: 'cryo_frost',
+        name: 'یخچال کیهانی',
+        unlockType: 'crystals',
+        cost: 25000,
+        perkDesc: 'کاهش ۱۰٪ سرعت موانع و +۳۵٪ زمان قدرت‌ها',
+        primary: 0x38bdf8,
+        emissive: 0x0369a1,
+        trail: 0x7dd3fc,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #ffffff 0%, #38bdf8 48%, #0c4a6e 100%)',
+        stats: { crystalMult: 1.0, scoreMult: 1.0, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 0.90, powerupDurationMult: 1.35, nearMissMult: 1.0, jumpBoost: 1.08 }
+      },
+      {
+        id: 'plasma_magnet',
+        name: 'مغناطیس پلاسما',
+        unlockType: 'score',
+        target: 3500,
+        perkDesc: 'شروع با مغناطیس فعال و پرش ۱۵٪ بلندتر',
+        primary: 0xe879f9,
+        emissive: 0x86198f,
+        trail: 0xf0abfc,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #fae8ff 0%, #e879f9 48%, #701a75 100%)',
+        stats: { crystalMult: 1.1, scoreMult: 1.0, startShield: false, startMagnet: true, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.25, nearMissMult: 1.0, jumpBoost: 1.15 }
+      },
+      {
+        id: 'solar_flare',
+        name: 'خورشید سوزان',
+        unlockType: 'crystals',
+        cost: 50000,
+        perkDesc: 'ضریب امتیاز ۱.۳x دائمی + شروع با سپر',
+        primary: 0xf97316,
+        emissive: 0x9a3412,
+        trail: 0xfb923c,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #ffedd5 0%, #f97316 48%, #7c2d12 100%)',
+        stats: { crystalMult: 1.0, scoreMult: 1.3, startShield: true, startMagnet: false, autoMagnet: false, hitboxScale: 1.0, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.0, jumpBoost: 1.05 }
+      },
+      {
+        id: 'obsidian_void',
+        name: 'شوالیه تاریکی',
+        unlockType: 'score',
+        target: 7500,
+        perkDesc: '+۶۰٪ پاداش عبور میلی‌متری و هیت‌باکس کوچک‌تر',
+        primary: 0x6366f1,
+        emissive: 0x1e1b4b,
+        trail: 0x818cf8,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #c7d2fe 0%, #4338ca 45%, #090d16 100%)',
+        stats: { crystalMult: 1.15, scoreMult: 1.15, startShield: false, startMagnet: false, autoMagnet: false, hitboxScale: 0.84, speedScale: 1.0, powerupDurationMult: 1.0, nearMissMult: 1.6, jumpBoost: 1.12 }
+      },
+      {
+        id: 'cyber_dragon',
+        name: 'اژدهای فیروزه‌ای',
+        unlockType: 'crystals',
+        cost: 100000,
+        perkDesc: '+۶۰٪ کریستال بیشتر + مغناطیس خودکار دائمی',
+        primary: 0x14b8a6,
+        emissive: 0x115e59,
+        trail: 0x2dd4bf,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #ccfbf1 0%, #14b8a6 48%, #134e4a 100%)',
+        stats: { crystalMult: 1.6, scoreMult: 1.1, startShield: false, startMagnet: true, autoMagnet: true, hitboxScale: 0.95, speedScale: 1.0, powerupDurationMult: 1.2, nearMissMult: 1.2, jumpBoost: 1.1 }
+      },
+      {
+        id: 'cosmic_singularity',
+        name: 'تکینگی کیهانی',
+        unlockType: 'crystals',
+        cost: 200000,
+        perkDesc: 'ضریب امتیاز ۱.۶x دائمی + سپر و مغناطیس در شروع',
+        primary: 0xec4899,
+        emissive: 0x4c1d95,
+        trail: 0xf472b6,
+        cssGradient: 'radial-gradient(circle at 30% 28%, #fce7f3 0%, #ec4899 42%, #2e1065 100%)',
+        stats: { crystalMult: 1.35, scoreMult: 1.6, startShield: true, startMagnet: true, autoMagnet: false, hitboxScale: 0.9, speedScale: 0.95, powerupDurationMult: 1.3, nearMissMult: 1.3, jumpBoost: 1.15 }
+      },
+      {
+        id: 'galactic_crown',
+        name: 'تاج کهکشان',
+        unlockType: 'score',
+        target: 15000,
+        perkDesc: 'امتیاز ۲x دائمی، سپر و مغناطیس دائمی، +۷۵٪ کریستال!',
+        primary: 0xffffff,
+        emissive: 0x38bdf8,
+        trail: 0xfde047,
+        rainbow: true,
+        cssGradient: 'radial-gradient(circle at 32% 28%, #ffffff 0%, #38bdf8 38%, #c084fc 72%, #f59e0b 100%)',
+        stats: { crystalMult: 1.75, scoreMult: 2.0, startShield: true, startMagnet: true, autoMagnet: true, hitboxScale: 0.85, speedScale: 0.92, powerupDurationMult: 1.5, nearMissMult: 1.75, jumpBoost: 1.2 }
+      }
+    ];
+
+    const PHASES = [
+      {
+        name: 'فاز ۱: شبکه سایبری',
+        minScore: 0,
+        bg: new THREE.Color(0x06091e),
+        fog: new THREE.Color(0x06091e),
+        trackColor: new THREE.Color(0x0f173a),
+        railColor: new THREE.Color(0x00f2fe),
+        gridColor: new THREE.Color(0x1d2d6b),
+        obstacleColor: new THREE.Color(0xff2a85),
+        badgeBg: 'rgba(6, 182, 212, 0.2)',
+        badgeBorder: 'rgba(34, 211, 238, 0.45)',
+        badgeText: '#a5f3fc'
+      },
+      {
+        name: 'فاز ۲: پرتوهای لیزری',
+        minScore: 450,
+        bg: new THREE.Color(0x190826),
+        fog: new THREE.Color(0x190826),
+        trackColor: new THREE.Color(0x28103b),
+        railColor: new THREE.Color(0xff9e00),
+        gridColor: new THREE.Color(0x5a189a),
+        obstacleColor: new THREE.Color(0xff5400),
+        badgeBg: 'rgba(249, 115, 22, 0.22)',
+        badgeBorder: 'rgba(251, 146, 60, 0.45)',
+        badgeText: '#fed7aa'
+      },
+      {
+        name: 'فاز ۳: موانع ترکیبی',
+        minScore: 1100,
+        bg: new THREE.Color(0x07051c),
+        fog: new THREE.Color(0x07051c),
+        trackColor: new THREE.Color(0x140d38),
+        railColor: new THREE.Color(0xc084fc),
+        gridColor: new THREE.Color(0x311068),
+        obstacleColor: new THREE.Color(0x38bdf8),
+        badgeBg: 'rgba(168, 85, 247, 0.22)',
+        badgeBorder: 'rgba(192, 132, 252, 0.45)',
+        badgeText: '#e9d5ff'
+      },
+      {
+        name: 'فاز ۴: ابرسرعت کیهانی',
+        minScore: 2200,
+        bg: new THREE.Color(0x1f050b),
+        fog: new THREE.Color(0x1f050b),
+        trackColor: new THREE.Color(0x380b16),
+        railColor: new THREE.Color(0xf43f5e),
+        gridColor: new THREE.Color(0x6e1423),
+        obstacleColor: new THREE.Color(0xfbbf24),
+        badgeBg: 'rgba(244, 63, 94, 0.24)',
+        badgeBorder: 'rgba(251, 113, 133, 0.5)',
+        badgeText: '#fecdd3'
+      }
+    ];
+
+    let saveData = {
+      playerName: '',
+      bestScore: 0,
+      crystals: 0,
+      totalNearMisses: 0,
+      unlockedSkins: ['neon_orb'],
+      equippedSkin: 'neon_orb',
+      settings: {
+        sfx: true,
+        music: true,
+        vibe: true
+      }
+    };
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          saveData = {
+            ...saveData,
+            ...parsed,
+            settings: { ...saveData.settings, ...(parsed.settings || {}) }
+          };
+        }
+      } catch (e) {
+        console.warn('LocalStorage load skipped:', e);
+      }
+      checkMilestoneUnlocks(false);
+    }
+
+    function persistSaveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch (e) {
+        console.warn('LocalStorage save skipped:', e);
+      }
+    }
+
+    function checkMilestoneUnlocks(notify = true) {
+      let newlyUnlocked = [];
+      BALL_SKINS.forEach(skin => {
+        if (saveData.unlockedSkins.includes(skin.id)) return;
+        if (skin.unlockType === 'score' && saveData.bestScore >= skin.target) {
+          saveData.unlockedSkins.push(skin.id);
+          newlyUnlocked.push(skin.name);
+        } else if (skin.unlockType === 'nearmiss' && saveData.totalNearMisses >= skin.target) {
+          saveData.unlockedSkins.push(skin.id);
+          newlyUnlocked.push(skin.name);
+        }
+      });
+      if (newlyUnlocked.length > 0) {
+        persistSaveData();
+        if (notify) {
+          showToast(`🎉 گوی جدید آزاد شد: ${newlyUnlocked.join('، ')}`);
+        }
+      }
+    }
+
+    function getEquippedSkinObj() {
+      return BALL_SKINS.find(s => s.id === saveData.equippedSkin) || BALL_SKINS[0];
+    }
+
+    loadSaveData();
+
+    // ----------------------------------------------------------------------------
+    // 2. PROCEDURAL WEB AUDIO SYNTHESIZER
+    // ----------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.musicTimer = null;
+        this.step = 0;
+        this.isPlayingMusic = false;
+        this.crystalCombo = 0;
+        this.lastCrystalTime = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      playLaneSwitch(toRight) {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const baseFreq = toRight ? 310 : 370;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.75, now + 0.11);
+
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+
+      playVerticalJump(isDoubleJump = false) {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const startF = isDoubleJump ? 460 : 280;
+        osc.frequency.setValueAtTime(startF, now);
+        osc.frequency.exponentialRampToValueAtTime(startF * 2.4, now + 0.22);
+
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playNearMiss() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(780, now);
+        osc.frequency.exponentialRampToValueAtTime(1240, now + 0.12);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      playCrystal() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        if (now - this.lastCrystalTime < 1.3) {
+          this.crystalCombo = Math.min(this.crystalCombo + 1, 12);
+        } else {
+          this.crystalCombo = 0;
+        }
+        this.lastCrystalTime = now;
+
+        const mult = Math.pow(1.06, this.crystalCombo);
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(660 * mult, now);
+        osc.frequency.setValueAtTime(990 * mult, now + 0.055);
+
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+
+      playPowerup() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.1, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.23);
+        });
+      }
+
+      playShieldBreak() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+
+      playCrash() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+
+      playNewRecord() {
+        if (!saveData.settings.sfx) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.09);
+          gain.gain.setValueAtTime(0.17, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.36);
+        });
+      }
+
+      startMusic() {
+        if (!saveData.settings.music || this.isPlayingMusic) return;
+        this.init();
+        if (!this.ctx) return;
+        this.isPlayingMusic = true;
+        this.step = 0;
+
+        const bassPattern = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+        const arpPattern = [440, 523.25, 659.25, 523.25, 587.33, 659.25, 783.99, 659.25];
+
+        this.musicTimer = setInterval(() => {
+          if (!this.isPlayingMusic || !saveData.settings.music || !this.ctx) return;
+          if (gameState !== 'PLAYING') return;
+
+          const now = this.ctx.currentTime;
+          const idx = this.step % bassPattern.length;
+
+          const bassOsc = this.ctx.createOscillator();
+          const bassGain = this.ctx.createGain();
+          bassOsc.type = 'sawtooth';
+          bassOsc.frequency.setValueAtTime(bassPattern[idx], now);
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(340, now);
+
+          bassGain.gain.setValueAtTime(0.055, now);
+          bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+          bassOsc.connect(filter);
+          filter.connect(bassGain);
+          bassGain.connect(this.ctx.destination);
+          bassOsc.start(now);
+          bassOsc.stop(now + 0.17);
+
+          if (this.step % 2 === 0) {
+            const arpOsc = this.ctx.createOscillator();
+            const arpGain = this.ctx.createGain();
+            arpOsc.type = 'sine';
+            arpOsc.frequency.setValueAtTime(arpPattern[idx], now);
+            arpGain.gain.setValueAtTime(0.032, now);
+            arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            arpOsc.connect(arpGain);
+            arpGain.connect(this.ctx.destination);
+            arpOsc.start(now);
+            arpOsc.stop(now + 0.15);
+          }
+
+          this.step++;
+        }, 185);
+      }
+
+      stopMusic() {
+        this.isPlayingMusic = false;
+        if (this.musicTimer) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    function triggerHaptic(ms = 18) {
+      if (saveData.settings.vibe && navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (e) {}
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 3. THREE.JS 3D SCENE, CURVED HORIZON & TRUE BRANCHING Y-FORK ROADS
+    // ----------------------------------------------------------------------------
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = PHASES[0].bg.clone();
+    scene.fog = new THREE.FogExp2(PHASES[0].fog.getHex(), 0.0125);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(0, 5.2, 8.8);
+    camera.lookAt(0, 1.0, -14);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight.position.set(6, 18, 12);
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88ccff, 0.55);
+    rimLight.position.set(-8, 10, -12);
+    scene.add(rimLight);
+
+    const playerLight = new THREE.PointLight(0x00f2fe, 2.2, 14);
+    playerLight.position.set(0, 2, 0);
+    scene.add(playerLight);
+
+    // Track Constants
+    const LANE_HALF_GAP = 1.55; // Local X offset (-1.55 for Left Lane, +1.55 for Right Lane)
+    const TRACK_WIDTH = 1.5;
+    const SEGMENT_LENGTH = 8;
+    const NUM_SEGMENTS = 22; // Covers z = +16 down to z = -160
+    const BALL_RADIUS = 0.52;
+
+    // Materials
+    const trackMat = new THREE.MeshStandardMaterial({
+      color: PHASES[0].trackColor.clone(),
+      roughness: 0.35,
+      metalness: 0.6
+    });
+
+    const goldBonusTrackMat = new THREE.MeshStandardMaterial({
+      color: 0x451a03,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.38,
+      roughness: 0.25,
+      metalness: 0.7
+    });
+
+    const cyanSafeTrackMat = new THREE.MeshStandardMaterial({
+      color: 0x083344,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.32,
+      roughness: 0.28,
+      metalness: 0.65
+    });
+
+    const railMat = new THREE.MeshBasicMaterial({ color: PHASES[0].railColor.clone() });
+    const goldRailMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+    const cyanSafeRailMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const gridMat = new THREE.LineBasicMaterial({
+      color: PHASES[0].gridColor.clone(),
+      transparent: true,
+      opacity: 0.55
+    });
+
+    const obstacleMat = new THREE.MeshStandardMaterial({
+      color: PHASES[0].obstacleColor.clone(),
+      emissive: PHASES[0].obstacleColor.clone(),
+      emissiveIntensity: 0.45,
+      roughness: 0.25,
+      metalness: 0.3
+    });
+
+    const lowHurdleMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x059669,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.4
+    });
+
+    // Dynamic World Curve State
+    let curveX = 0;
+    let curveY = 0;
+    let targetCurveX = 0;
+    let targetCurveY = 0;
+    let curveTimer = 0;
+
+    // ----------------------------------------------------------------------------
+    // TRUE PHYSICAL Y-FORK BRANCHING SYSTEM
+    // When forkActive is true:
+    // - Road physically splits at forkSplitZ into two diverging 2-lane roads:
+    //     Branch 0 (Left Branch): Curves strongly to the LEFT (-16 units in X)
+    //     Branch 1 (Right Branch): Curves strongly to the RIGHT (+16 units in X)
+    // - Whichever lane (0=Left, 1=Right) the player is in at forkSplitZ locks them onto
+    //   that diverging 2-lane road! Inside that branch, they still have 2 full lanes
+    //   AND vertical jumping, while the camera & horizon follow their chosen branch!
+    // ----------------------------------------------------------------------------
+    let forkActive = false;
+    let forkSplitZ = -999;   // Z coordinate where the Y-split begins
+    let forkMergeZ = -999;   // Z coordinate where the two branches merge back
+    let forkWarningShown = false;
+    let chosenBranch = -1;   // -1 = not decided yet, 0 = Left Cyan Branch, 1 = Right Gold Branch
+
+    const BRANCH_SPREAD_X = 15.5; // Dramatic physical separation between Left and Right roads!
+
+    function getBranchCenterX(branchId, zPos) {
+      if (!forkActive || zPos > forkSplitZ || zPos < forkMergeZ) return 0;
+
+      const openDist = 28;
+      const closeDist = 28;
+      const distPastSplit = forkSplitZ - zPos;
+      const distBeforeMerge = zPos - forkMergeZ;
+
+      const openT = Math.min(1, Math.max(0, distPastSplit / openDist));
+      const closeT = Math.min(1, Math.max(0, distBeforeMerge / closeDist));
+      // Smooth S-curve ease
+      const rawBlend = Math.min(openT, closeT);
+      const smoothBlend = rawBlend * rawBlend * (3 - 2 * rawBlend);
+
+      const dir = branchId === 0 ? -1 : 1;
+      return dir * BRANCH_SPREAD_X * smoothBlend;
+    }
+
+    function getRoadTransform(zPos, branchOverride = null) {
+      const dist = Math.max(0, -zPos);
+      const curveFactor = (dist * dist) * 0.00068;
+      const baseCurveX = curveX * curveFactor;
+      const baseCurveY = curveY * curveFactor * 0.42;
+
+      // Determine which branch center we are relative to
+      let activeBranch = branchOverride;
+      if (activeBranch === null) {
+        if (forkActive && forkSplitZ >= 0 && forkMergeZ <= 0 && chosenBranch !== -1) {
+          activeBranch = chosenBranch;
+        } else {
+          activeBranch = -1;
+        }
+      }
+
+      // Camera centers on the player's chosen branch at z=0 so their chosen road feels
+      // like they physically turned onto it while the other road curves away into the distance!
+      const playerRefBranchX = (forkActive && forkSplitZ >= 0 && forkMergeZ <= 0 && chosenBranch !== -1)
+        ? getBranchCenterX(chosenBranch, 0)
+        : 0;
+
+      const targetBranchX = activeBranch !== -1 ? getBranchCenterX(activeBranch, zPos) : 0;
+
+      return {
+        x: (targetBranchX - playerRefBranchX) + baseCurveX,
+        y: baseCurveY
+      };
+    }
+
+    // Build Main Track Segments (Covers Main Road + Left Branch during Y-Fork)
+    const mainTrackSegments = [];
+    // Build Secondary Branch Track Segments (Covers Right Branch during Y-Fork!)
+    const rightBranchSegments = [];
+
+    const segGeo = new THREE.BoxGeometry(TRACK_WIDTH, 0.35, SEGMENT_LENGTH - 0.1);
+    const railGeo = new THREE.BoxGeometry(0.08, 0.42, SEGMENT_LENGTH - 0.1);
+
+    function createTrackSegment(lane, zPos, branchId) {
+      const group = new THREE.Group();
+      const deck = new THREE.Mesh(segGeo, trackMat);
+      deck.position.y = -0.18;
+      group.add(deck);
+
+      const leftRail = new THREE.Mesh(railGeo, railMat);
+      leftRail.position.set(-TRACK_WIDTH / 2, -0.14, 0);
+      group.add(leftRail);
+
+      const rightRail = new THREE.Mesh(railGeo, railMat);
+      rightRail.position.set(TRACK_WIDTH / 2, -0.14, 0);
+      group.add(rightRail);
+
+      const localLaneX = lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+      group.position.set(localLaneX, 0, zPos);
+      scene.add(group);
+      return {
+        mesh: group,
+        deck,
+        leftRail,
+        rightRail,
+        lane,
+        localLaneX,
+        z: zPos,
+        branchId
+      };
+    }
+
+    for (let i = 0; i < NUM_SEGMENTS; i++) {
+      const z = 12 - i * SEGMENT_LENGTH;
+      mainTrackSegments.push(createTrackSegment(0, z, 0));
+      mainTrackSegments.push(createTrackSegment(1, z, 0));
+
+      // Right-hand diverging branch road segments (visible during Y-Fork!)
+      const rb0 = createTrackSegment(0, z, 1);
+      const rb1 = createTrackSegment(1, z, 1);
+      rb0.mesh.visible = false;
+      rb1.mesh.visible = false;
+      rightBranchSegments.push(rb0, rb1);
+    }
+
+    // Side Cyber Pillars & Arches
+    const envDecorations = [];
+    const pillarGeo = new THREE.BoxGeometry(0.45, 7, 0.45);
+    const ringGeo = new THREE.TorusGeometry(11.5, 0.06, 8, 48);
+
+    for (let i = 0; i < 18; i++) {
+      const z = 10 - i * 8.5;
+      const side = i % 2 === 0 ? -1 : 1;
+      const baseX = side * (8.5 + (i % 3) * 1.6);
+      const pillar = new THREE.Mesh(pillarGeo, railMat);
+      pillar.position.set(baseX, 1.5, z);
+      pillar.scale.y = 0.6 + (i % 4) * 0.4;
+      scene.add(pillar);
+      envDecorations.push({ mesh: pillar, type: 'pillar', baseX, baseY: 1.5, z });
+
+      if (i % 3 === 0) {
+        const arch = new THREE.Mesh(ringGeo, gridMat);
+        arch.position.set(0, 1.5, z);
+        scene.add(arch);
+        envDecorations.push({ mesh: arch, type: 'arch', baseX: 0, baseY: 1.5, z });
+      }
+    }
+
+    // Ambient Starfield
+    const starCount = 280;
+    const starGeo = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 58;
+      starPositions[i * 3 + 1] = Math.random() * 24 - 3;
+      starPositions[i * 3 + 2] = -Math.random() * 155 + 10;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.75 });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    // ----------------------------------------------------------------------------
+    // 4. SLEEK, CROSS-FREE GLOSSY PLAYER BALL & MOTION TRAIL
+    // ----------------------------------------------------------------------------
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 40, 40);
+    const ballMat = new THREE.MeshPhysicalMaterial({
+      color: 0x00f2fe,
+      emissive: 0x0077b6,
+      emissiveIntensity: 0.45,
+      roughness: 0.12,
+      metalness: 0.25,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+    const ballMesh = new THREE.Mesh(ballGeo, ballMat);
+    playerGroup.add(ballMesh);
+
+    const auraGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.14, 24, 24);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0x00f2fe,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.BackSide
+    });
+    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+    playerGroup.add(auraMesh);
+
+    const shieldGeo = new THREE.SphereGeometry(BALL_RADIUS * 1.48, 32, 32);
+    const shieldMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.26
+    });
+    const shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+    shieldMesh.visible = false;
+    playerGroup.add(shieldMesh);
+
+    // Ground Shadow Ring (helps judge vertical jump height accurately!)
+    const shadowRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.28, 0.52, 24),
+      new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    );
+    shadowRing.rotation.x = -Math.PI / 2;
+    shadowRing.position.y = 0.03;
+    scene.add(shadowRing);
+
+    // Motion Trail Pool
+    const TRAIL_LENGTH = 16;
+    const trailNodes = [];
+    const trailGeo = new THREE.SphereGeometry(BALL_RADIUS * 0.62, 14, 14);
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: 0x00f2fe,
+      transparent: true,
+      opacity: 0.35
+    });
+
+    for (let i = 0; i < TRAIL_LENGTH; i++) {
+      const m = new THREE.Mesh(trailGeo, trailMat.clone());
+      m.visible = false;
+      scene.add(m);
+      trailNodes.push(m);
+    }
+
+    // Burst Particles
+    const burstParticles = [];
+    const particleGeo = new THREE.OctahedronGeometry(0.15, 0);
+
+    function spawnBurst(x, y, z, colorHex, count = 14, speedScale = 1) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+
+        const angle = Math.random() * Math.PI * 2;
+        const up = (Math.random() * 0.8 + 0.2) * 5 * speedScale;
+        const radial = (Math.random() * 4.5 + 1.5) * speedScale;
+
+        burstParticles.push({
+          mesh,
+          vx: Math.cos(angle) * radial,
+          vy: up,
+          vz: Math.sin(angle) * radial,
+          life: 1.0
+        });
+      }
+    }
+
+    function applyEquippedSkin() {
+      const skin = getEquippedSkinObj();
+      ballMat.color.setHex(skin.primary);
+      ballMat.emissive.setHex(skin.emissive);
+      auraMat.color.setHex(skin.primary);
+      shadowRing.material.color.setHex(skin.primary);
+      playerLight.color.setHex(skin.primary);
+      trailNodes.forEach(n => n.material.color.setHex(skin.trail));
+      document.getElementById('menu-equipped-name').textContent = skin.name;
+    }
+
+    applyEquippedSkin();
+
+    // ----------------------------------------------------------------------------
+    // 5. GAME STATE & DUAL-AXIS PLAYER PHYSICS (LANE X + VERTICAL JUMP Y)
+    // ----------------------------------------------------------------------------
+    let gameState = 'MENU';
+    let score = 0;
+    let runCrystals = 0;
+    let runNearMisses = 0;
+    let currentSpeed = 23;
+    const BASE_SPEED = 23;
+    const MAX_SPEED = 52;
+
+    // Horizontal Lane State (Controlled by Right Half of Screen / Space / Left-Right Arrows)
+    let currentLane = 1; // 0 = Left Lane (-1.55), 1 = Right Lane (+1.55)
+    let laneStartX = LANE_HALF_GAP;
+    let laneSwitchProgress = 1;
+    const LANE_SWITCH_DURATION = 0.16;
+
+    // Vertical Jump State (Controlled by Left Half of Screen / W / Up Arrow)
+    let playerY = BALL_RADIUS;
+    let verticalVelY = 0;
+    let jumpCount = 0; // Supports Ground Jump + 1 Mid-Air Double Jump!
+    const GRAVITY = -38;
+    const BASE_JUMP_VELOCITY = 14.8;
+
+    let fallVelocityY = 0;
+    let isFallingIntoGap = false;
+
+    const activePowerups = {
+      shield: false,
+      magnet: 0,
+      double: 0,
+      surge: 0
+    };
+
+    let shakeIntensity = 0;
+    let obstacles = [];
+    let collectibles = [];
+    let nextSpawnZ = -34;
+    let waveCounter = 0;
+    let stormActive = false;
+    let stormTimer = 38;
+    let stormDuration = 0;
+    let stormRocketTimer = 2.8;
+    let stormRockets = [];
+
+    // ----------------------------------------------------------------------------
+    // 6. OBSTACLE & BRANCHING Y-FORK GENERATOR (JUMPABLE + LANE-DODGEABLE)
+    // ----------------------------------------------------------------------------
+    const crystalGeo = new THREE.OctahedronGeometry(0.36, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0x00f2fe,
+      emissive: 0x00a8ff,
+      emissiveIntensity: 0.7,
+      roughness: 0.1,
+      metalness: 0.2
+    });
+
+    const goldCrystalMat = new THREE.MeshStandardMaterial({
+      color: 0xfde047,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.85,
+      roughness: 0.1,
+      metalness: 0.3
+    });
+
+    const powerupConfigs = {
+      shield: { color: 0x38bdf8, label: 'حفاظ انرژی!' },
+      magnet: { color: 0xe879f9, label: 'مغناطیس کریستال!' },
+      double: { color: 0xfacc15, label: 'امتیاز ۲ برابر!' },
+      surge:  { color: 0x34d399, label: 'شتاب نوری!' }
+    };
+
+    function spawnCrystal(lane, zPos, isGold = false, yPos = 0.65, branchId = -1) {
+      const mesh = new THREE.Mesh(crystalGeo, isGold ? goldCrystalMat : crystalMat);
+      const localX = lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+      const roadTf = getRoadTransform(zPos, branchId);
+      mesh.position.set(localX + roadTf.x, yPos + roadTf.y, zPos);
+      scene.add(mesh);
+      collectibles.push({
+        mesh,
+        type: 'crystal',
+        value: isGold ? 3 : 1,
+        lane,
+        localX,
+        branchId,
+        z: zPos,
+        baseY: yPos,
+        collected: false
+      });
+    }
+
+    function spawnPowerup(lane, zPos, branchId = -1) {
+      const types = ['shield', 'magnet', 'double', 'surge'];
+      const chosen = types[Math.floor(Math.random() * types.length)];
+      const cfg = powerupConfigs[chosen];
+
+      const group = new THREE.Group();
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.42, 0),
+        new THREE.MeshStandardMaterial({
+          color: cfg.color,
+          emissive: cfg.color,
+          emissiveIntensity: 0.8
+        })
+      );
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.045, 8, 24),
+        new THREE.MeshBasicMaterial({ color: cfg.color })
+      );
+      group.add(core, halo);
+
+      const localX = lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+      const roadTf = getRoadTransform(zPos, branchId);
+      group.position.set(localX + roadTf.x, 0.8 + roadTf.y, zPos);
+      scene.add(group);
+
+      collectibles.push({
+        mesh: group,
+        halo,
+        type: chosen,
+        lane,
+        localX,
+        branchId,
+        z: zPos,
+        baseY: 0.8,
+        collected: false
+      });
+    }
+
+    /**
+     * Obstacle Types:
+     * - 'tall_pillar': Full height wall (2.4m) -> MUST dodge by switching lanes (Right tap)
+     * - 'low_hurdle': Low glowing barrier (0.72m) -> Can be JUMPED OVER (Left tap) OR lane-switched!
+     * - 'wide_laser': Low laser beam spanning BOTH lanes (0.68m) -> MUST JUMP OVER (Left tap)!
+     * - 'moving_h': Horizontal sweeper -> Switch lanes or jump over!
+     * - 'gap': Missing floor section -> Switch lanes or jump across!
+     */
+    function createObstacle(type, lane, zPos, extra = {}) {
+      const branchId = extra.branchId !== undefined ? extra.branchId : -1;
+      const localX = type === 'wide_laser' ? 0 : (lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP);
+      const roadTf = getRoadTransform(zPos, branchId);
+
+      const group = new THREE.Group();
+      group.position.set(localX + roadTf.x, roadTf.y, zPos);
+
+      let obs = {
+        mesh: group,
+        type,
+        lane,
+        localX,
+        branchId,
+        z: zPos,
+        halfWidth: 0.62,
+        topY: 2.3,      // Height threshold: if playerY - BALL_RADIUS > topY - 0.15, player clears it!
+        halfDepth: 0.52,
+        phase: extra.phase || 0,
+        active: true,
+        nearMissAwarded: false,
+        laneDrift: null
+      };
+
+      if (type === 'tall_pillar') {
+        const h = 2.45;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.25, h, 1.0), obstacleMat);
+        mesh.position.y = h / 2;
+        group.add(mesh);
+        obs.topY = h;
+      } else if (type === 'low_hurdle') {
+        // Jumpable Green/Emerald Hurdle
+        const h = 0.72;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.32, h, 0.75), lowHurdleMat);
+        bar.position.y = h / 2;
+        const topStripe = new THREE.Mesh(
+          new THREE.BoxGeometry(1.36, 0.12, 0.8),
+          new THREE.MeshBasicMaterial({ color: 0xa7f3d0 })
+        );
+        topStripe.position.y = h + 0.04;
+        group.add(bar, topStripe);
+        obs.topY = h + 0.05;
+      } else if (type === 'wide_laser') {
+        // Spans BOTH lanes low to the ground -> Forces Vertical Jump!
+        const totalW = LANE_HALF_GAP * 2 + TRACK_WIDTH;
+        const postL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.3), railMat);
+        postL.position.set(-totalW / 2, 0.58, 0);
+        const postR = postL.clone();
+        postR.position.x = totalW / 2;
+
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, totalW, 12),
+          new THREE.MeshBasicMaterial({ color: 0x10b981 })
+        );
+        beam.rotation.z = Math.PI / 2;
+        beam.position.y = 0.52;
+
+        group.add(postL, postR, beam);
+        obs.halfWidth = totalW / 2;
+        obs.topY = 0.72;
+      } else if (type === 'moving_h') {
+        const h = 1.25;
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, h, 0.85), obstacleMat);
+        mesh.position.y = h / 2;
+        group.add(mesh);
+        obs.subMesh = mesh;
+        obs.topY = h;
+      } else if (type === 'gap') {
+        obs.isGapMarker = true;
+        obs.halfDepth = 3.2;
+        const warn = new THREE.Mesh(new THREE.BoxGeometry(TRACK_WIDTH, 0.12, 0.35), obstacleMat);
+        warn.position.set(0, 0.04, 3.2);
+        group.add(warn);
+      }
+
+      if (stormActive && type !== 'wide_laser' && type !== 'gap') {
+        obs.laneDrift = { from: lane, to: 1 - lane, t: 0, duration: 1.15 + Math.random() * 0.55 };
+      }
+      scene.add(group);
+      obstacles.push(obs);
+    }
+
+    function launchStormRocket() {
+      const lane = Math.random() < 0.5 ? 0 : 1;
+      const x = lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.45, 10), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.75, roughness: 0.25, emissive: 0x7c3aed, emissiveIntensity: 0.45 }));
+      body.rotation.x = Math.PI / 2;
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.23, 0.5, 10), new THREE.MeshBasicMaterial({ color: 0xf97316, emissive: 0xff4d00, emissiveIntensity: 1.2 }));
+      nose.rotation.x = -Math.PI / 2; nose.position.z = -0.88;
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 }));
+      flame.rotation.x = Math.PI / 2; flame.position.z = 1.0;
+      group.add(body, nose, flame);
+      const tf = getRoadTransform(-34);
+      group.position.set(x + tf.x, 3.2 + tf.y, -34);
+      scene.add(group);
+      stormRockets.push({ mesh: group, lane, z: -34, targetZ: -12, flame, impacted: false });
+      showToast(`🚀 هشدار موشک! مسیر ${lane === 0 ? 'چپ' : 'راست'} را ترک کنید`);
+    }
+
+    function spawnNextWave() {
+      waveCounter++;
+      const safeGapZ = Math.max(16.5, currentSpeed * 0.65);
+
+      // Y-fork branching is disabled: keep the track continuous and uninterrupted.
+
+      // Check if nextSpawnZ lies inside the diverging Y-Fork section
+      const inForkZone = forkActive && nextSpawnZ <= forkSplitZ - 12 && nextSpawnZ >= forkMergeZ + 12;
+
+      if (inForkZone) {
+        // Populate BOTH diverging roads independently!
+        // Branch 0 (Left Cyan Branch): Technical jump hurdles + steady crystals
+        const b0Lane = waveCounter % 2;
+        if (waveCounter % 3 === 0) {
+          createObstacle('wide_laser', 0, nextSpawnZ, { branchId: 0 });
+          spawnCrystal(b0Lane, nextSpawnZ, false, 1.85, 0);
+        } else {
+          createObstacle('low_hurdle', 1 - b0Lane, nextSpawnZ, { branchId: 0 });
+          spawnCrystal(b0Lane, nextSpawnZ, false, 0.65, 0);
+        }
+
+        // Branch 1 (Right Gold Branch): High-Risk Combo Obstacles + 3x Golden Crystal Lines!
+        const b1Lane = (waveCounter + 1) % 2;
+        createObstacle('tall_pillar', 1 - b1Lane, nextSpawnZ, { branchId: 1 });
+        if (waveCounter % 2 === 0) {
+          createObstacle('low_hurdle', b1Lane, nextSpawnZ, { branchId: 1 });
+          spawnCrystal(b1Lane, nextSpawnZ, true, 1.9, 1); // Jump over hurdle to grab gold crystal!
+        } else {
+          spawnCrystal(b1Lane, nextSpawnZ - 2.2, true, 0.65, 1);
+          spawnCrystal(b1Lane, nextSpawnZ + 2.2, true, 0.65, 1);
+        }
+
+        if (waveCounter % 5 === 0) {
+          spawnPowerup(b1Lane, nextSpawnZ - 5.5, 1);
+        }
+
+        nextSpawnZ -= safeGapZ * 0.94;
+        return;
+      }
+
+      // Main Highway Escalating 4-Phase Wave Generation
+      const phaseNum = score < 450 ? 1 : score < 1100 ? 2 : score < 2200 ? 3 : 4;
+      const safeLane = Math.random() < 0.5 ? 0 : 1;
+      const blockedLane = 1 - safeLane;
+      const roll = Math.random();
+
+      if (roll < 0.28) {
+        // Wide Jumpable Laser across BOTH lanes! (Teaches & rewards Left-side Vertical Jump)
+        createObstacle('wide_laser', 0, nextSpawnZ);
+        // Arc of crystals in the air over the laser!
+        spawnCrystal(safeLane, nextSpawnZ + 2.2, false, 1.15);
+        spawnCrystal(safeLane, nextSpawnZ, true, 1.95);
+        spawnCrystal(safeLane, nextSpawnZ - 2.2, false, 1.15);
+        nextSpawnZ -= safeGapZ;
+
+      } else if (roll < 0.56) {
+        // Classic Tall Pillar vs. Low Hurdle Combo
+        createObstacle('tall_pillar', blockedLane, nextSpawnZ);
+        if (phaseNum >= 2 && Math.random() < 0.55) {
+          // Safe lane has a jumpable hurdle + airborne crystal!
+          createObstacle('low_hurdle', safeLane, nextSpawnZ);
+          spawnCrystal(safeLane, nextSpawnZ, true, 1.85);
+        } else {
+          for (let i = -1; i <= 1; i++) {
+            spawnCrystal(safeLane, nextSpawnZ + i * 2.4, false, 0.65);
+          }
+        }
+        nextSpawnZ -= safeGapZ;
+
+      } else if (phaseNum >= 2 && roll < 0.80) {
+        // Horizontal Sweeper or Broken Road Gap
+        const type = Math.random() < 0.55 ? 'moving_h' : 'gap';
+        createObstacle(type, blockedLane, nextSpawnZ, { phase: waveCounter });
+        spawnCrystal(safeLane, nextSpawnZ - 1.5, false, 0.65);
+        spawnCrystal(safeLane, nextSpawnZ + 1.5, false, 0.65);
+        nextSpawnZ -= safeGapZ;
+
+      } else {
+        // Multi-Step Slalom + Jump Finale
+        const steps = phaseNum >= 3 ? 3 : 2;
+        const stepDist = Math.max(14.5, currentSpeed * 0.58);
+        for (let s = 0; s < steps; s++) {
+          const lane = (safeLane + s) % 2;
+          const bLane = 1 - lane;
+          createObstacle('tall_pillar', bLane, nextSpawnZ - s * stepDist);
+          spawnCrystal(lane, nextSpawnZ - s * stepDist, false, 0.65);
+        }
+        nextSpawnZ -= steps * stepDist + safeGapZ * 0.35;
+      }
+
+      if (waveCounter % 6 === 0) {
+        spawnPowerup(safeLane, nextSpawnZ + safeGapZ * 0.45);
+      }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. DUAL-ZONE INPUT HANDLING (LEFT HALF = JUMP, RIGHT HALF = SWITCH LANE)
+    // ----------------------------------------------------------------------------
+    function triggerVerticalJump() {
+      if (gameState !== 'PLAYING' || isFallingIntoGap) return;
+      if (jumpCount >= 2) return; // Allow Ground Jump + 1 Double Jump in mid-air!
+
+      const skin = getEquippedSkinObj();
+      const isDouble = jumpCount === 1;
+      jumpCount++;
+      verticalVelY = BASE_JUMP_VELOCITY * skin.stats.jumpBoost * (isDouble ? 0.9 : 1.0);
+
+      spawnBurst(playerGroup.position.x, playerGroup.position.y - 0.3, playerGroup.position.z, isDouble ? 0xfbbf24 : skin.primary, 12, 0.8);
+      sound.playVerticalJump(isDouble);
+      triggerHaptic(16);
+    }
+
+    function triggerLaneSwitch() {
+      if (gameState !== 'PLAYING' || isFallingIntoGap) return;
+
+      currentLane = 1 - currentLane;
+      laneStartX = playerGroup.position.x;
+      laneSwitchProgress = 0;
+
+      const skin = getEquippedSkinObj();
+      spawnBurst(playerGroup.position.x, playerGroup.position.y, playerGroup.position.z, skin.primary, 9, 0.7);
+      sound.playLaneSwitch(currentLane === 1);
+      triggerHaptic(14);
+    }
+
+    // Pointer / Touch Split-Screen Detection:
+    // Left 50% of screen width  => Vertical Jump
+    // Right 50% of screen width => Switch Left/Right Lane
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (gameState !== 'PLAYING' || window.innerWidth >= 768) return;
+      e.preventDefault();
+      const halfScreen = window.innerWidth * 0.5;
+      if ((e.clientX < halfScreen) !== stormActive) triggerVerticalJump();
+      else triggerLaneSwitch();
+    });
+
+    // Desktop buttons are independent of canvas clicks. During storms, their actions swap.
+    function runDesktopControl(side) {
+      if (gameState !== 'PLAYING') return;
+      const jumpAction = (side === 'left') !== stormActive;
+      if (jumpAction) triggerVerticalJump();
+      else triggerLaneSwitch();
+    }
+    document.getElementById('desktop-left').addEventListener('pointerdown', e => { e.preventDefault(); runDesktopControl('left'); });
+    document.getElementById('desktop-right').addEventListener('pointerdown', e => { e.preventDefault(); runDesktopControl('right'); });
+
+    function updateDesktopControlLabels() {
+      const controls = document.getElementById('desktop-controls');
+      controls.style.display = gameState === 'PLAYING' && window.innerWidth >= 768 ? 'flex' : 'none';
+      const left = document.getElementById('desktop-left');
+      const right = document.getElementById('desktop-right');
+      left.innerHTML = stormActive ? '↔️ تغییر مسیر' : '⬆️ پرش';
+      right.innerHTML = stormActive ? '⬆️ پرش' : '↔️ تغییر مسیر';
+      left.setAttribute('aria-label', stormActive ? 'تغییر مسیر' : 'پرش');
+      right.setAttribute('aria-label', stormActive ? 'پرش' : 'تغییر مسیر');
+    }
+
+    // Keyboard Support for Desktop
+    window.addEventListener('keydown', (e) => {
+      if (gameState === 'PLAYING') {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          triggerVerticalJump();
+        } else if (['Space', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
+          e.preventDefault();
+          triggerLaneSwitch();
+        } else if (e.code === 'Escape' || e.code === 'KeyP') {
+          pauseGame();
+        }
+      } else if ((gameState === 'MENU' || gameState === 'GAMEOVER') && e.code === 'Space') {
+        e.preventDefault();
+        startNewGame();
+      } else if (gameState === 'PAUSED' && (e.code === 'Escape' || e.code === 'KeyP')) {
+        resumeGame();
+      }
+    });
+
+    // ----------------------------------------------------------------------------
+    // 8. UI CONTROLLERS, 12-SKIN SHOP MODAL & TOASTS
+    // ----------------------------------------------------------------------------
+    const elHud = document.getElementById('hud-layer');
+    const elMenuStart = document.getElementById('menu-start');
+    const elMenuPause = document.getElementById('menu-pause');
+    const elMenuGameOver = document.getElementById('menu-gameover');
+    const elModalSkins = document.getElementById('modal-skins');
+    const elModalSettings = document.getElementById('modal-settings');
+    const elForkBanner = document.getElementById('fork-banner');
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-msg');
+      text.textContent = msg;
+      box.classList.remove('opacity-0', '-translate-y-3');
+      box.classList.add('opacity-100');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2100);
+    }
+
+    function refreshMenuStats() {
+      document.getElementById('menu-best').textContent = Math.floor(saveData.bestScore).toLocaleString('en-US');
+      document.getElementById('menu-crystals').textContent = saveData.crystals.toLocaleString('en-US');
+      document.getElementById('hud-best').textContent = Math.floor(saveData.bestScore).toLocaleString('en-US');
+      document.getElementById('skins-crystal-balance').textContent = saveData.crystals.toLocaleString('en-US');
+      document.getElementById('skins-nearmiss-total').textContent = saveData.totalNearMisses.toLocaleString('en-US');
+      applyEquippedSkin();
+    }
+
+    function renderSkinsModal() {
+      checkMilestoneUnlocks(false);
+      const grid = document.getElementById('skins-grid');
+      grid.innerHTML = '';
+      document.getElementById('skins-crystal-balance').textContent = saveData.crystals.toLocaleString('en-US');
+      document.getElementById('skins-nearmiss-total').textContent = saveData.totalNearMisses.toLocaleString('en-US');
+
+      BALL_SKINS.forEach(skin => {
+        const unlocked = saveData.unlockedSkins.includes(skin.id);
+        const equipped = saveData.equippedSkin === skin.id;
+
+        const card = document.createElement('div');
+        card.className = `p-3 rounded-2xl border flex flex-col justify-between gap-2 transition cursor-pointer ${
+          equipped
+            ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_18px_rgba(0,242,254,0.28)]'
+            : 'bg-white/5 border-white/10 hover:bg-white/10'
+        }`;
+
+        const topRow = document.createElement('div');
+        topRow.className = 'flex items-center gap-2.5';
+
+        const orb = document.createElement('div');
+        orb.className = 'w-11 h-11 rounded-full shrink-0 shadow-[0_4px_15px_rgba(0,0,0,0.5)] relative overflow-hidden';
+        orb.style.background = skin.cssGradient;
+
+        const sheen = document.createElement('div');
+        sheen.className = 'absolute top-1.5 right-2 w-3 h-1.5 rounded-full bg-white/65 blur-[1px] -rotate-25';
+        orb.appendChild(sheen);
+
+        const info = document.createElement('div');
+        info.className = 'flex flex-col text-right';
+
+        const title = document.createElement('div');
+        title.className = 'text-xs sm:text-sm font-black text-white';
+        title.textContent = skin.name;
+
+        const perk = document.createElement('div');
+        perk.className = 'text-[10px] sm:text-[11px] text-cyan-200/90 leading-snug mt-0.5';
+        perk.textContent = skin.perkDesc;
+
+        info.append(title, perk);
+        topRow.append(orb, info);
+
+        const btn = document.createElement('button');
+        btn.className = `w-full py-1.5 px-2.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1 ${
+          equipped
+            ? 'bg-cyan-400 text-slate-950'
+            : unlocked
+            ? 'bg-white/15 text-white hover:bg-white/25'
+            : skin.unlockType === 'crystals'
+            ? 'bg-amber-500/20 border border-amber-400/50 text-amber-300'
+            : 'bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200'
+        }`;
+
+        if (equipped) {
+          btn.textContent = 'فعال و انتخاب‌شده ✓';
+        } else if (unlocked) {
+          btn.textContent = 'انتخاب این گوی';
+        } else if (skin.unlockType === 'crystals') {
+          btn.textContent = `خرید: 💎 ${skin.cost.toLocaleString('en-US')}`;
+        } else if (skin.unlockType === 'score') {
+          btn.textContent = `🏆 نیاز به رکورد ${skin.target.toLocaleString('en-US')}`;
+        } else if (skin.unlockType === 'nearmiss') {
+          btn.textContent = `⚡ ${saveData.totalNearMisses}/${skin.target} عبور میلی‌متری`;
+        }
+
+        card.addEventListener('click', () => {
+          if (unlocked) {
+            saveData.equippedSkin = skin.id;
+            persistSaveData();
+            applyEquippedSkin();
+            renderSkinsModal();
+            showToast(`گوی «${skin.name}» فعال شد!`);
+          } else if (skin.unlockType === 'crystals') {
+            if (saveData.crystals >= skin.cost) {
+              saveData.crystals -= skin.cost;
+              saveData.unlockedSkins.push(skin.id);
+              saveData.equippedSkin = skin.id;
+              persistSaveData();
+              refreshMenuStats();
+              renderSkinsModal();
+              sound.playPowerup();
+              showToast(`🎉 «${skin.name}» خریداری و فعال شد!`);
+            } else {
+              const needed = (skin.cost - saveData.crystals).toLocaleString('en-US');
+              showToast(`به ${needed} کریستال دیگر نیاز دارید!`);
+            }
+          } else if (skin.unlockType === 'score') {
+            showToast(`برای باز کردن این گوی باید به امتیاز ${skin.target.toLocaleString('en-US')} برسید!`);
+          } else if (skin.unlockType === 'nearmiss') {
+            showToast(`با جاخالی‌های لحظه آخری به ${skin.target} عبور میلی‌متری برسید!`);
+          }
+        });
+
+        card.append(topRow, btn);
+        grid.appendChild(card);
+      });
+    }
+
+    function updateSettingsUI() {
+      [
+        { id: 'toggle-sfx', key: 'sfx' },
+        { id: 'toggle-music', key: 'music' },
+        { id: 'toggle-vibe', key: 'vibe' }
+      ].forEach(item => {
+        const btn = document.getElementById(item.id);
+        const active = saveData.settings[item.key];
+        btn.className = `w-11 h-6 rounded-full p-1 transition-colors cursor-pointer flex items-center ${
+          active ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'
+        }`;
+      });
+    }
+
+    document.getElementById('toggle-sfx').addEventListener('click', () => {
+      saveData.settings.sfx = !saveData.settings.sfx;
+      persistSaveData();
+      updateSettingsUI();
+      if (saveData.settings.sfx) sound.playCrystal();
+    });
+
+    document.getElementById('toggle-music').addEventListener('click', () => {
+      saveData.settings.music = !saveData.settings.music;
+      persistSaveData();
+      updateSettingsUI();
+      if (!saveData.settings.music) sound.stopMusic();
+    });
+
+    document.getElementById('toggle-vibe').addEventListener('click', () => {
+      saveData.settings.vibe = !saveData.settings.vibe;
+      persistSaveData();
+      updateSettingsUI();
+      if (saveData.settings.vibe) triggerHaptic(25);
+    });
+
+    // ----------------------------------------------------------------------------
+    // 9. GAME LIFECYCLE: START, PAUSE, RESUME, GAME OVER & CLEAN RESET
+    // ----------------------------------------------------------------------------
+    function clearEntities() {
+      obstacles.forEach(o => scene.remove(o.mesh));
+      obstacles = [];
+      collectibles.forEach(c => scene.remove(c.mesh));
+      collectibles = [];
+      burstParticles.forEach(p => scene.remove(p.mesh));
+      burstParticles.length = 0;
+      trailNodes.forEach(t => (t.visible = false));
+    }
+
+    function resetTrackSegments() {
+      let idx = 0;
+      for (let i = 0; i < NUM_SEGMENTS; i++) {
+        const z = 12 - i * SEGMENT_LENGTH;
+        const leftSeg = mainTrackSegments[idx];
+        const rightSeg = mainTrackSegments[idx + 1];
+
+        leftSeg.z = z;
+        leftSeg.mesh.visible = true;
+        leftSeg.deck.material = trackMat;
+        leftSeg.leftRail.material = railMat;
+        leftSeg.rightRail.material = railMat;
+        leftSeg.mesh.position.set(-LANE_HALF_GAP, 0, z);
+
+        rightSeg.z = z;
+        rightSeg.mesh.visible = true;
+        rightSeg.deck.material = trackMat;
+        rightSeg.leftRail.material = railMat;
+        rightSeg.rightRail.material = railMat;
+        rightSeg.mesh.position.set(LANE_HALF_GAP, 0, z);
+
+        const rb0 = rightBranchSegments[idx];
+        const rb1 = rightBranchSegments[idx + 1];
+        rb0.z = z;
+        rb0.mesh.visible = false;
+        rb1.z = z;
+        rb1.mesh.visible = false;
+
+        idx += 2;
+      }
+    }
+
+    function startNewGame() {
+      const startNameInput = document.getElementById('start-player-name');
+      const enteredName = (startNameInput.value || '').trim().slice(0, 24);
+      if (!enteredName || enteredName === 'بازیکن') {
+        document.getElementById('start-name-error').classList.remove('hidden');
+        startNameInput.focus();
+        return;
+      }
+      saveData.playerName = enteredName;
+      persistSaveData();
+      document.getElementById('start-name-error').classList.add('hidden');
+      sound.init();
+      clearEntities();
+      resetTrackSegments();
+
+      const skin = getEquippedSkinObj();
+      const s = skin.stats;
+
+      score = 0;
+      runCrystals = 0;
+      runNearMisses = 0;
+      currentSpeed = BASE_SPEED * s.speedScale;
+      currentLane = 1;
+      laneStartX = LANE_HALF_GAP;
+      laneSwitchProgress = 1;
+
+      playerY = BALL_RADIUS;
+      verticalVelY = 0;
+      jumpCount = 0;
+      isFallingIntoGap = false;
+      fallVelocityY = 0;
+      shakeIntensity = 0;
+      waveCounter = 0;
+      stormActive = false;
+      stormTimer = 38 + Math.random() * 18;
+      stormDuration = 0;
+      stormRocketTimer = 2.8;
+      stormRockets.forEach(r => scene.remove(r.mesh));
+      stormRockets = [];
+      updateDesktopControlLabels();
+      nextSpawnZ = -34;
+
+      // Reset curves & Y-fork
+      curveX = 0;
+      curveY = 0;
+      targetCurveX = 0;
+      targetCurveY = 0;
+      curveTimer = 0;
+      forkActive = false;
+      forkSplitZ = -999;
+      forkMergeZ = -999;
+      chosenBranch = -1;
+      elForkBanner.classList.add('hidden');
+      elForkBanner.classList.remove('flex');
+
+      // Show touch hints briefly at start of run
+      const hints = document.getElementById('touch-zone-hints');
+      hints.style.opacity = '0.9';
+      setTimeout(() => { hints.style.opacity = '0.35'; }, 4500);
+
+      // Apply Skin Starting Perks
+      activePowerups.shield = s.startShield;
+      activePowerups.magnet = s.startMagnet ? 10.0 * s.powerupDurationMult : 0;
+      activePowerups.double = 0;
+      activePowerups.surge = 0;
+
+      playerGroup.position.set(LANE_HALF_GAP, BALL_RADIUS, 0);
+      ballMesh.rotation.set(0, 0, 0);
+      shieldMesh.visible = activePowerups.shield;
+
+      for (let i = 0; i < 8; i++) {
+        spawnNextWave();
+      }
+
+      elMenuStart.classList.add('hidden');
+      elMenuPause.classList.add('hidden');
+      elMenuPause.classList.remove('flex');
+      elMenuGameOver.classList.add('hidden');
+      elMenuGameOver.classList.remove('flex');
+      elHud.classList.remove('hidden');
+      elHud.classList.add('flex');
+
+      document.getElementById('hud-score').textContent = '0';
+      document.getElementById('hud-crystals').textContent = '0';
+      document.getElementById('hud-best').textContent = Math.floor(saveData.bestScore).toLocaleString('en-US');
+
+      gameState = 'PLAYING';
+      updateDesktopControlLabels();
+      sound.startMusic();
+    }
+
+    function pauseGame() {
+      if (gameState !== 'PLAYING') return;
+      gameState = 'PAUSED';
+      updateDesktopControlLabels();
+      elMenuPause.classList.remove('hidden');
+      elMenuPause.classList.add('flex');
+    }
+
+    function resumeGame() {
+      if (gameState !== 'PAUSED') return;
+      gameState = 'PLAYING';
+      updateDesktopControlLabels();
+      elMenuPause.classList.add('hidden');
+      elMenuPause.classList.remove('flex');
+    }
+
+    function returnToMainMenu() {
+      gameState = 'MENU';
+      updateDesktopControlLabels();
+      sound.stopMusic();
+      clearEntities();
+      resetTrackSegments();
+      curveX = 0;
+      curveY = 0;
+      targetCurveX = 0;
+      targetCurveY = 0;
+      forkActive = false;
+      chosenBranch = -1;
+      elForkBanner.classList.add('hidden');
+      playerGroup.position.set(LANE_HALF_GAP, BALL_RADIUS, 0);
+
+      elHud.classList.add('hidden');
+      elHud.classList.remove('flex');
+      elMenuPause.classList.add('hidden');
+      elMenuPause.classList.remove('flex');
+      elMenuGameOver.classList.add('hidden');
+      elMenuGameOver.classList.remove('flex');
+      elMenuStart.classList.remove('hidden');
+      refreshMenuStats();
+    }
+
+    function triggerGameOver() {
+      if (gameState === 'GAMEOVER') return;
+      gameState = 'GAMEOVER';
+      updateDesktopControlLabels();
+      sound.stopMusic();
+      sound.playCrash();
+      triggerHaptic(65);
+      shakeIntensity = 0.55;
+      elForkBanner.classList.add('hidden');
+
+      const skin = getEquippedSkinObj();
+      spawnBurst(playerGroup.position.x, playerGroup.position.y, playerGroup.position.z, skin.primary, 28, 1.4);
+
+      const finalScore = Math.floor(score);
+      const prevBest = Math.floor(saveData.bestScore);
+      const isNewRecord = finalScore > prevBest && finalScore > 0;
+
+      if (isNewRecord) {
+        saveData.bestScore = finalScore;
+        setTimeout(() => sound.playNewRecord(), 320);
+      }
+
+      saveData.crystals += runCrystals;
+      saveData.totalNearMisses += runNearMisses;
+      checkMilestoneUnlocks(true);
+      persistSaveData();
+
+      document.getElementById('go-score').textContent = finalScore.toLocaleString('en-US');
+      document.getElementById('go-best').textContent = Math.floor(saveData.bestScore).toLocaleString('en-US');
+      document.getElementById('go-crystals').textContent = `+${runCrystals.toLocaleString('en-US')}`;
+      document.getElementById('go-nearmiss').textContent = runNearMisses.toLocaleString('en-US');
+
+      const badge = document.getElementById('go-new-record-badge');
+      if (isNewRecord) badge.classList.remove('hidden');
+      else badge.classList.add('hidden');
+
+      const targetRef = Math.max(prevBest, 100);
+      const pct = isNewRecord ? 100 : Math.min(99, Math.round((finalScore / targetRef) * 100));
+      document.getElementById('go-progress-pct').textContent = `${pct}%`;
+      document.getElementById('go-progress-bar').style.width = `${pct}%`;
+
+      setTimeout(() => {
+        elHud.classList.add('hidden');
+        elHud.classList.remove('flex');
+        elMenuGameOver.classList.remove('hidden');
+        elMenuGameOver.classList.add('flex');
+      }, 480);
+    }
+
+    // Personal record poster: generated locally so it works without external image services.
+    const recordModal = document.getElementById('modal-record');
+    const recordCanvas = document.getElementById('record-poster');
+    const recordCtx = recordCanvas.getContext('2d');
+    const recordNameInput = document.getElementById('record-player-name');
+    const startNameInput = document.getElementById('start-player-name');
+    startNameInput.value = (!saveData.playerName || saveData.playerName === 'بازیکن') ? '' : saveData.playerName;
+    startNameInput.addEventListener('input', () => {
+      const name = (startNameInput.value || '').trim().slice(0, 24);
+      saveData.playerName = name;
+      persistSaveData();
+      document.getElementById('start-name-error').classList.toggle('hidden', !!name);
+    });
+
+    function drawRecordPoster() {
+      const ctx = recordCtx;
+      const w = recordCanvas.width, h = recordCanvas.height;
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, '#070b24'); bg.addColorStop(.52, '#14245b'); bg.addColorStop(1, '#32105a');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      // Cosmic glow and stars
+      const glow = ctx.createRadialGradient(w*.72, h*.42, 20, w*.72, h*.42, 460);
+      glow.addColorStop(0, 'rgba(0,242,254,.42)'); glow.addColorStop(1, 'rgba(0,242,254,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+      for (let i=0;i<100;i++) {
+        const x=(i*173+41)%w, y=(i*97+23)%h;
+        ctx.globalAlpha=.25+((i%5)*.14); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,(i%3)+1,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      // Neon track
+      ctx.save(); ctx.translate(w*.72,h*.64); ctx.rotate(-.22);
+      ctx.strokeStyle='rgba(0,242,254,.6)'; ctx.lineWidth=7; ctx.shadowColor='#00f2fe'; ctx.shadowBlur=24;
+      ctx.beginPath(); ctx.moveTo(-390,95); ctx.lineTo(-110,-35); ctx.lineTo(160,-35); ctx.lineTo(390,95); ctx.stroke();
+      ctx.restore();
+      // Two game balls
+      function ball(x,y,r,c1,c2) {
+        ctx.save(); ctx.shadowColor=c1; ctx.shadowBlur=38;
+        const g=ctx.createRadialGradient(x-r*.35,y-r*.45,r*.08,x,y,r);
+        g.addColorStop(0,'#fff'); g.addColorStop(.22,c1); g.addColorStop(1,c2);
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=5; ctx.stroke(); ctx.restore();
+      }
+      ball(w*.72,h*.42,112,'#5df7ff','#1453bd');
+      ball(w*.88,h*.57,67,'#ffb15e','#e34b20');
+      // Typography
+      ctx.textAlign='left'; ctx.direction='ltr';
+      ctx.font='900 76px Orbitron, Arial, sans-serif'; ctx.fillStyle='#fff'; ctx.shadowColor='rgba(0,242,254,.8)'; ctx.shadowBlur=22;
+      ctx.fillText('DUAL JUMP',72,116); ctx.shadowBlur=0;
+      ctx.font='700 28px Vazirmatn, Arial, sans-serif'; ctx.fillStyle='#9cefff'; ctx.fillText('MY PERSONAL RECORD',76,164);
+      ctx.textAlign='right'; ctx.direction='rtl'; ctx.font='900 42px Vazirmatn, Arial, sans-serif'; ctx.fillStyle='#fff';
+      const player=(recordNameInput.value||'').trim().slice(0,24)||'—';
+      ctx.fillText(player,w-72,h-190);
+      ctx.font='700 25px Vazirmatn, Arial, sans-serif'; ctx.fillStyle='#a9b7e9'; ctx.fillText('بهترین امتیاز من',w-72,h-140);
+      ctx.textAlign='left'; ctx.direction='ltr'; ctx.font='900 92px Orbitron, Arial, sans-serif'; ctx.fillStyle='#ffd166'; ctx.shadowColor='rgba(255,209,102,.55)'; ctx.shadowBlur=20;
+      ctx.fillText(Math.floor(saveData.bestScore||0).toLocaleString('en-US'),76,h-75); ctx.shadowBlur=0;
+      ctx.font='700 22px Vazirmatn, Arial, sans-serif'; ctx.fillStyle='rgba(255,255,255,.7)'; ctx.fillText('CHALLENGE YOUR FRIENDS',w-72,h-52);
+    }
+
+    function openRecordModal() {
+      recordNameInput.value = saveData.playerName || '';
+      drawRecordPoster();
+      document.getElementById('record-share-note').textContent = 'عکس شامل نام و بهترین امتیاز ذخیره‌شدهٔ توست.';
+      recordModal.classList.remove('hidden'); recordModal.classList.add('flex');
+    }
+    function closeRecordModal() { recordModal.classList.add('hidden'); recordModal.classList.remove('flex'); }
+    function recordImageBlob() {
+      return new Promise((resolve, reject) => recordCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('ساخت تصویر ناموفق بود')), 'image/png'));
+    }
+    function downloadRecordBlob(blob) {
+      const url=URL.createObjectURL(blob); const a=document.createElement('a');
+      a.href=url; a.download='dual-jump-record.png'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+    }
+    recordNameInput.addEventListener('input', () => {
+      saveData.playerName = (recordNameInput.value || '').trim().slice(0,24); startNameInput.value = saveData.playerName; persistSaveData(); drawRecordPoster();
+    });
+    document.getElementById('btn-open-record').addEventListener('click', openRecordModal);
+    document.getElementById('btn-close-record').addEventListener('click', closeRecordModal);
+    document.getElementById('btn-save-record-image').addEventListener('click', async () => {
+      try { downloadRecordBlob(await recordImageBlob()); document.getElementById('record-share-note').textContent='عکس رکورد آمادهٔ ذخیره است.'; }
+      catch (e) { document.getElementById('record-share-note').textContent='ساخت عکس ممکن نشد؛ دوباره تلاش کن.'; }
+    });
+    document.getElementById('btn-share-record-image').addEventListener('click', async () => {
+      try {
+        const blob=await recordImageBlob();
+        const file=new File([blob], 'dual-jump-record.png', {type:'image/png'});
+        if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+          await navigator.share({files:[file], title:'رکورد من در Dual Jump', text:`من در Dual Jump امتیاز ${Math.floor(saveData.bestScore||0).toLocaleString('en-US')} گرفتم! تو هم بازی کن و رکوردم رو بشکن.`});
+        } else {
+          downloadRecordBlob(blob);
+          document.getElementById('record-share-note').textContent='اشتراک‌گذاری مستقیم در این مرورگر پشتیبانی نمی‌شود؛ عکس ذخیره شد تا آن را برای دوستت بفرستی.';
+        }
+      } catch (e) {
+        if (e && e.name !== 'AbortError') document.getElementById('record-share-note').textContent='اشتراک‌گذاری انجام نشد؛ از گزینهٔ ذخیرهٔ عکس استفاده کن.';
+      }
+    });
+
+    document.getElementById('btn-start').addEventListener('click', startNewGame);
+    document.getElementById('btn-restart').addEventListener('click', startNewGame);
+    document.getElementById('btn-pause').addEventListener('click', pauseGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startNewGame);
+    document.getElementById('btn-pause-home').addEventListener('click', returnToMainMenu);
+    document.getElementById('btn-go-home').addEventListener('click', returnToMainMenu);
+
+    document.getElementById('btn-open-skins').addEventListener('click', () => {
+      renderSkinsModal();
+      elModalSkins.classList.remove('hidden');
+      elModalSkins.classList.add('flex');
+    });
+    document.getElementById('btn-close-skins').addEventListener('click', () => {
+      elModalSkins.classList.add('hidden');
+      elModalSkins.classList.remove('flex');
+    });
+
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      updateSettingsUI();
+      elModalSettings.classList.remove('hidden');
+      elModalSettings.classList.add('flex');
+    });
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      elModalSettings.classList.add('hidden');
+      elModalSettings.classList.remove('flex');
+    });
+
+    // ----------------------------------------------------------------------------
+    // 10. MAIN 60FPS SIMULATION & RENDER LOOP
+    // ----------------------------------------------------------------------------
+    let lastTime = performance.now();
+    let currentPhaseIndex = 0;
+    let trailTimer = 0;
+
+    function getTargetPhase(currentScore) {
+      let chosen = PHASES[0];
+      let idx = 0;
+      for (let i = 0; i < PHASES.length; i++) {
+        if (currentScore >= PHASES[i].minScore) {
+          chosen = PHASES[i];
+          idx = i;
+        }
+      }
+      return { phase: chosen, index: idx };
+    }
+
+    function updatePowerupHUD(skinStats) {
+      const elShield = document.getElementById('pu-shield');
+      if (activePowerups.shield) {
+        elShield.classList.remove('hidden');
+        elShield.classList.add('flex');
+      } else {
+        elShield.classList.add('hidden');
+        elShield.classList.remove('flex');
+      }
+
+      const timed = [
+        { key: 'magnet', el: 'pu-magnet', sec: 'pu-magnet-sec' },
+        { key: 'double', el: 'pu-double', sec: 'pu-double-sec' },
+        { key: 'surge',  el: 'pu-surge',  sec: 'pu-surge-sec' }
+      ];
+
+      timed.forEach(item => {
+        const val = activePowerups[item.key];
+        const box = document.getElementById(item.el);
+        if ((item.key !== 'magnet' && val > 0) || (item.key === 'magnet' && val > 0 && !skinStats.autoMagnet)) {
+          box.classList.remove('hidden');
+          box.classList.add('flex');
+          document.getElementById(item.sec).textContent = `${val.toFixed(1)}s`;
+        } else {
+          box.classList.add('hidden');
+          box.classList.remove('flex');
+        }
+      });
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      if (gameState === 'PLAYING') {
+        if (stormActive) {
+          stormDuration -= dt;
+          if (stormDuration <= 0) {
+            stormActive = false;
+            stormTimer = 38 + Math.random() * 22;
+            updateDesktopControlLabels();
+            showToast('☀️ طوفان به پایان رسید؛ کنترل‌ها به حالت عادی برگشتند');
+          }
+        } else {
+          stormTimer -= dt;
+          if (stormTimer <= 0) {
+            stormActive = true;
+            stormDuration = 10 + Math.random() * 3;
+            stormRocketTimer = 2.5 + Math.random() * 2;
+            obstacles.forEach(o => {
+              if (o.active && !o.isGapMarker && o.type !== 'wide_laser' && !o.laneDrift) {
+                o.laneDrift = { from: o.lane, to: 1 - o.lane, t: 0, duration: 1.15 + Math.random() * 0.55 };
+              }
+            });
+            updateDesktopControlLabels();
+            showToast('🌌 طوفان کهکشانی! موانع بین مسیرها جابه‌جا می‌شوند؛ مراقب موشک‌ها باشید');
+          }
+        }
+      }
+
+      if (gameState === 'PLAYING' && stormActive) {
+        stormRocketTimer -= dt;
+        if (stormRocketTimer <= 0) {
+          launchStormRocket();
+          stormRocketTimer = 5.5 + Math.random() * 4.5;
+        }
+      }
+
+      // Advance storm rockets; impact leaves a persistent, jumpable lane gap.
+      for (let r = stormRockets.length - 1; r >= 0; r--) {
+        const rocket = stormRockets[r];
+        rocket.z += moveZ * 2.2;
+        const tf = getRoadTransform(rocket.z);
+        rocket.mesh.position.set((rocket.lane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP) + tf.x, Math.max(0.25, 3.2 - (rocket.z + 34) * 0.085) + tf.y, rocket.z);
+        rocket.flame.scale.setScalar(0.75 + Math.random() * 0.45);
+        if (!rocket.impacted && rocket.z >= rocket.targetZ) {
+          rocket.impacted = true;
+          createObstacle('gap', rocket.lane, rocket.z);
+          spawnBurst(rocket.mesh.position.x, 0.25, rocket.z, 0xff6b35, 28, 2.0);
+          shakeIntensity = Math.max(shakeIntensity, 0.5);
+          showToast(`💥 موشک برخورد کرد! چاله در مسیر ${rocket.lane === 0 ? 'چپ' : 'راست'}؛ بپرید یا مسیر عوض کنید`);
+        }
+        if (rocket.z > 18) {
+          scene.remove(rocket.mesh);
+          stormRockets.splice(r, 1);
+        }
+      }
+
+      const activeSkin = getEquippedSkinObj();
+      const sStats = activeSkin.stats;
+
+      if (activeSkin.rainbow) {
+        const hue = (now * 0.0004) % 1;
+        ballMat.color.setHSL(hue, 0.9, 0.62);
+        ballMat.emissive.setHSL(hue, 0.9, 0.35);
+        auraMat.color.setHSL(hue, 0.9, 0.62);
+        playerLight.color.setHSL(hue, 0.9, 0.62);
+      }
+
+      // Update Burst Particles
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const p = burstParticles[i];
+        p.life -= dt * 2.2;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          burstParticles.splice(i, 1);
+        } else {
+          p.vy -= 14 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.scale.setScalar(p.life);
+          p.mesh.material.opacity = p.life;
+        }
+      }
+
+      // Idle Demo in Start Menu
+      if (gameState === 'MENU') {
+        const idleSpeed = 14;
+        ballMesh.rotation.x -= idleSpeed * dt * 0.8;
+        playerGroup.position.y = BALL_RADIUS + Math.sin(now * 0.005) * 0.14;
+        shadowRing.position.set(playerGroup.position.x, 0.03, 0);
+        playerLight.position.copy(playerGroup.position);
+
+        mainTrackSegments.forEach(seg => {
+          seg.z += idleSpeed * dt;
+          if (seg.z > 16) seg.z -= NUM_SEGMENTS * SEGMENT_LENGTH;
+          seg.mesh.position.z = seg.z;
+        });
+
+        envDecorations.forEach(dec => {
+          dec.z += idleSpeed * dt;
+          if (dec.z > 15) dec.z -= 18 * 8.5;
+          dec.mesh.position.z = dec.z;
+        });
+
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (gameState !== 'PLAYING') {
+        renderer.render(scene, camera);
+        return;
+      }
+
+      // ------------------- ACTIVE GAMEPLAY UPDATE -------------------
+      const inChosenFork = forkActive && forkSplitZ >= 0 && forkMergeZ <= 0 && chosenBranch !== -1;
+      const onGoldBranch = inChosenFork && chosenBranch === 1;
+      const onCyanBranch = inChosenFork && chosenBranch === 0;
+
+      const targetBaseSpeed = Math.min(MAX_SPEED, (BASE_SPEED + score * 0.008) * sStats.speedScale);
+      const branchSpeedMult = onGoldBranch ? 1.15 : onCyanBranch ? 0.94 : 1.0;
+      const effectiveSpeed = (activePowerups.surge > 0 ? targetBaseSpeed * 1.45 : targetBaseSpeed) * branchSpeedMult;
+      currentSpeed += (effectiveSpeed - currentSpeed) * 4 * dt;
+
+      const moveZ = currentSpeed * dt;
+
+      // Dynamic 3D World Curvature Update
+      curveTimer += dt;
+      if (curveTimer > 4.2) {
+        curveTimer = 0;
+        targetCurveX = (Math.random() - 0.5) * 3.6;
+        targetCurveY = (Math.random() - 0.35) * 2.0;
+      }
+      curveX += (targetCurveX - curveX) * 0.85 * dt;
+      curveY += (targetCurveY - curveY) * 0.85 * dt;
+
+      // Y-Split Branching Progression & Decision Lock-in
+      if (forkActive) {
+        forkSplitZ += moveZ;
+        forkMergeZ += moveZ;
+
+        if (!forkWarningShown && forkSplitZ > -75) {
+          forkWarningShown = true;
+          elForkBanner.classList.remove('hidden');
+          elForkBanner.classList.add('flex');
+        }
+
+        // Lock player into Left Branch (0) or Right Branch (1) right as they cross forkSplitZ!
+        if (forkSplitZ >= 0 && chosenBranch === -1) {
+          chosenBranch = currentLane; // 0 = Left Cyan Branch, 1 = Right Gold Branch
+          elForkBanner.classList.add('hidden');
+          elForkBanner.classList.remove('flex');
+          if (chosenBranch === 1) {
+            showToast('✨ وارد مسیر طلایی شدید! (سرعت بالا + جوایز ۳ برابری)');
+          } else {
+            showToast('🛡️ وارد مسیر آبی شدید! (مسیر فنی و ایمن)');
+          }
+        }
+
+        const routeTag = document.getElementById('hud-route-tag');
+        if (inChosenFork) {
+          routeTag.classList.remove('hidden');
+          if (chosenBranch === 1) {
+            routeTag.textContent = '✨ مسیر طلایی (پرجایزه)';
+            routeTag.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/25 border border-amber-400/50 text-amber-300';
+          } else {
+            routeTag.textContent = '🛡️ مسیر آبی (ایمن)';
+            routeTag.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/25 border border-cyan-400/50 text-cyan-200';
+          }
+        } else {
+          routeTag.classList.add('hidden');
+        }
+
+        if (forkMergeZ > 18) {
+          forkActive = false;
+          chosenBranch = -1;
+          rightBranchSegments.forEach(s => (s.mesh.visible = false));
+          showToast('بازگشت به بزرگراه اصلی!');
+        }
+      }
+
+      // Camera Banking (tilts sharply when turning into Left/Right Y-Fork branches!)
+      const branchTurnTilt = inChosenFork ? (chosenBranch === 0 ? 0.09 : -0.09) : 0;
+      const targetCamX = playerGroup.position.x * 0.28 + curveX * 0.32;
+      const targetCamTilt = branchTurnTilt - curveX * 0.032 - ((currentLane === 1 ? LANE_HALF_GAP : -LANE_HALF_GAP) - playerGroup.position.x) * 0.035;
+
+      if (shakeIntensity > 0) {
+        shakeIntensity = Math.max(0, shakeIntensity - dt * 2.4);
+        camera.position.x = targetCamX + (Math.random() - 0.5) * shakeIntensity;
+        camera.position.y = 5.2 + (Math.random() - 0.5) * shakeIntensity;
+      } else {
+        camera.position.x += (targetCamX - camera.position.x) * 6 * dt;
+        camera.position.y += (5.2 + curveY * 0.25 - camera.position.y) * 6 * dt;
+      }
+      camera.rotation.z += (targetCamTilt - camera.rotation.z) * 5 * dt;
+
+      // Score Calculation
+      const branchScoreMult = onGoldBranch ? 1.35 : 1.0;
+      const scoreMultiplier = sStats.scoreMult * (activePowerups.double > 0 ? 2 : 1) * (activePowerups.surge > 0 ? 1.5 : 1) * branchScoreMult;
+      score += moveZ * 0.45 * scoreMultiplier;
+      document.getElementById('hud-score').textContent = Math.floor(score).toLocaleString('en-US');
+
+      // Phase Color Interpolation
+      const { phase, index: pIdx } = getTargetPhase(score);
+      if (pIdx !== currentPhaseIndex) {
+        currentPhaseIndex = pIdx;
+        const badge = document.getElementById('hud-stage-badge');
+        badge.textContent = phase.name;
+        badge.style.backgroundColor = phase.badgeBg;
+        badge.style.borderColor = phase.badgeBorder;
+        badge.style.color = phase.badgeText;
+        showToast(phase.name);
+      }
+
+      const lerpRate = 1.8 * dt;
+      scene.background.lerp(phase.bg, lerpRate);
+      scene.fog.color.lerp(phase.fog, lerpRate);
+      trackMat.color.lerp(phase.trackColor, lerpRate);
+      railMat.color.lerp(phase.railColor, lerpRate);
+      gridMat.color.lerp(phase.gridColor, lerpRate);
+      obstacleMat.color.lerp(phase.obstacleColor, lerpRate);
+      obstacleMat.emissive.lerp(phase.obstacleColor, lerpRate);
+
+      // Update Power-up Timers
+      if (activePowerups.magnet > 0) activePowerups.magnet = Math.max(0, activePowerups.magnet - dt);
+      if (activePowerups.double > 0) activePowerups.double = Math.max(0, activePowerups.double - dt);
+      if (activePowerups.surge > 0) activePowerups.surge = Math.max(0, activePowerups.surge - dt);
+      updatePowerupHUD(sStats);
+
+      // Horizontal Lane Switching Physics (Right-side Tap)
+      const targetLaneX = currentLane === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+      if (laneSwitchProgress < 1) {
+        laneSwitchProgress = Math.min(1, laneSwitchProgress + dt / LANE_SWITCH_DURATION);
+        const ease = 1 - Math.pow(1 - laneSwitchProgress, 3);
+        playerGroup.position.x = laneStartX + (targetLaneX - laneStartX) * ease;
+      } else {
+        playerGroup.position.x = targetLaneX;
+      }
+
+      // Vertical Jump Physics (Left-side Tap)
+      if (!isFallingIntoGap) {
+        if (playerY > BALL_RADIUS || verticalVelY > 0) {
+          verticalVelY += GRAVITY * dt;
+          playerY += verticalVelY * dt;
+          if (playerY <= BALL_RADIUS) {
+            playerY = BALL_RADIUS;
+            verticalVelY = 0;
+            jumpCount = 0;
+          }
+        }
+        playerGroup.position.y = playerY;
+      }
+
+      // Ground Shadow Ring tracks player X on the floor
+      shadowRing.position.set(playerGroup.position.x, 0.03, 0);
+      const jumpScale = Math.max(0.45, 1 - (playerY - BALL_RADIUS) * 0.22);
+      shadowRing.scale.setScalar(jumpScale);
+
+      ballMesh.rotation.x -= currentSpeed * dt * 1.15;
+      shieldMesh.visible = activePowerups.shield || activePowerups.surge > 0;
+      playerLight.position.set(playerGroup.position.x, playerGroup.position.y + 0.8, 0);
+
+      // Update Motion Trail
+      trailTimer += dt;
+      if (trailTimer >= 0.016) {
+        trailTimer = 0;
+        for (let i = TRAIL_LENGTH - 1; i > 0; i--) {
+          trailNodes[i].position.copy(trailNodes[i - 1].position);
+          trailNodes[i].position.z += moveZ * 0.65;
+          trailNodes[i].visible = trailNodes[i - 1].visible;
+          const ratio = 1 - i / TRAIL_LENGTH;
+          trailNodes[i].scale.setScalar(ratio);
+          trailNodes[i].material.opacity = ratio * 0.38;
+        }
+        trailNodes[0].position.copy(playerGroup.position);
+        trailNodes[0].visible = true;
+      }
+
+      // Scroll & Curve Main Track Segments (Branch 0 during Y-Fork)
+      mainTrackSegments.forEach(seg => {
+        seg.z += moveZ;
+        if (seg.z > 16) seg.z -= NUM_SEGMENTS * SEGMENT_LENGTH;
+
+        let coveredByGap = false;
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          if (o.isGapMarker && (o.branchId === -1 || o.branchId === 0) && o.lane === seg.lane && Math.abs(o.z - seg.z) < 4.5) {
+            coveredByGap = true;
+            break;
+          }
+        }
+        seg.mesh.visible = !coveredByGap;
+
+        const inForkSeg = forkActive && seg.z <= forkSplitZ && seg.z >= forkMergeZ;
+        if (inForkSeg) {
+          seg.deck.material = cyanSafeTrackMat;
+          seg.leftRail.material = cyanSafeRailMat;
+          seg.rightRail.material = cyanSafeRailMat;
+        } else {
+          seg.deck.material = trackMat;
+          seg.leftRail.material = railMat;
+          seg.rightRail.material = railMat;
+        }
+
+        const tf = getRoadTransform(seg.z, inForkSeg ? 0 : -1);
+        seg.mesh.position.set(seg.localLaneX + tf.x, tf.y, seg.z);
+      });
+
+      // Scroll & Curve Right Diverging Branch Track Segments (Branch 1 during Y-Fork!)
+      rightBranchSegments.forEach(seg => {
+        seg.z += moveZ;
+        if (seg.z > 16) seg.z -= NUM_SEGMENTS * SEGMENT_LENGTH;
+
+        const inForkSeg = forkActive && seg.z <= forkSplitZ && seg.z >= forkMergeZ;
+        if (!inForkSeg) {
+          seg.mesh.visible = false;
+          return;
+        }
+
+        let coveredByGap = false;
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          if (o.isGapMarker && o.branchId === 1 && o.lane === seg.lane && Math.abs(o.z - seg.z) < 4.5) {
+            coveredByGap = true;
+            break;
+          }
+        }
+        seg.mesh.visible = !coveredByGap;
+        seg.deck.material = goldBonusTrackMat;
+        seg.leftRail.material = goldRailMat;
+        seg.rightRail.material = goldRailMat;
+
+        const tf = getRoadTransform(seg.z, 1);
+        seg.mesh.position.set(seg.localLaneX + tf.x, tf.y, seg.z);
+      });
+
+      // Scroll & Curve Environment Pillars & Arches
+      envDecorations.forEach(dec => {
+        dec.z += moveZ;
+        if (dec.z > 15) dec.z -= 18 * 8.5;
+        const tf = getRoadTransform(dec.z);
+        dec.mesh.position.set(dec.baseX + tf.x, dec.baseY + tf.y, dec.z);
+        if (dec.type === 'arch') dec.mesh.rotation.z += 0.35 * dt;
+      });
+
+      // Scroll Starfield
+      const posAttr = starGeo.attributes.position;
+      for (let i = 0; i < starCount; i++) {
+        let z = posAttr.getZ(i) + moveZ * 0.7;
+        if (z > 12) z = -140;
+        posAttr.setZ(i, z);
+      }
+      posAttr.needsUpdate = true;
+
+      // Spawn New Waves
+      nextSpawnZ += moveZ;
+      while (nextSpawnZ > -150) {
+        spawnNextWave();
+      }
+
+      // Check Gap Fall Condition (Only falls if grounded and NOT jumping over the gap!)
+      const isGrounded = playerY <= BALL_RADIUS + 0.12;
+      if (!isFallingIntoGap && isGrounded && activePowerups.surge <= 0) {
+        for (let i = 0; i < obstacles.length; i++) {
+          const o = obstacles[i];
+          const sameBranch = o.branchId === -1 || !inChosenFork || o.branchId === chosenBranch;
+          if (o.isGapMarker && sameBranch && o.lane === currentLane && Math.abs(o.z) < 2.2) {
+            isFallingIntoGap = true;
+            fallVelocityY = -2;
+            break;
+          }
+        }
+      }
+
+      if (isFallingIntoGap) {
+        fallVelocityY -= 26 * dt;
+        playerGroup.position.y += fallVelocityY * dt;
+        if (playerGroup.position.y < -2.4) {
+          triggerGameOver();
+          return;
+        }
+      }
+
+      // Update Obstacles, Vertical Jump Clearance, Near-Misses & Collisions
+      const hitThresholdZ = 0.74 * sStats.hitboxScale;
+      const ballBottomY = playerY - BALL_RADIUS * 0.85;
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.z += moveZ;
+
+        if (stormActive && obs.laneDrift && !obs.isGapMarker) {
+          const drift = obs.laneDrift;
+          drift.t = Math.min(1, drift.t + dt / drift.duration);
+          const eased = drift.t * drift.t * (3 - 2 * drift.t);
+          const fromX = drift.from === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+          const toX = drift.to === 0 ? -LANE_HALF_GAP : LANE_HALF_GAP;
+          obs.localX = fromX + (toX - fromX) * eased;
+          if (drift.t >= 1) { obs.lane = drift.to; obs.localX = toX; obs.laneDrift = null; }
+        }
+
+        const tf = getRoadTransform(obs.z, obs.branchId);
+        obs.mesh.position.set(obs.localX + tf.x, tf.y, obs.z);
+
+        // Hide obstacles on the unchosen branch once the player passes the fork split
+        if (inChosenFork && obs.branchId !== -1 && obs.branchId !== chosenBranch && obs.z > -15) {
+          obs.active = false;
+        }
+
+        // Moving Horizontal Sweeper Animation
+        if (obs.type === 'moving_h' && obs.subMesh) {
+          obs.subMesh.position.x = Math.sin(now * 0.0045 + obs.phase) * 0.44;
+        }
+
+        const sameBranch = obs.branchId === -1 || !inChosenFork || obs.branchId === chosenBranch;
+
+        // Near-Miss Detection (Either dodging laterally OR jumping cleanly right over a hurdle!)
+        if (!obs.isGapMarker && obs.active && sameBranch && !obs.nearMissAwarded) {
+          if (obs.z > 0.65 && obs.z < 2.2) {
+            const jumpedOver = ballBottomY >= obs.topY - 0.12;
+            const dodgedSide = obs.type !== 'wide_laser' && obs.lane !== currentLane && laneSwitchProgress < 0.85;
+            if (jumpedOver || dodgedSide) {
+              obs.nearMissAwarded = true;
+              runNearMisses++;
+              const bonusPts = Math.round(45 * sStats.nearMissMult);
+              const bonusCrys = Math.max(1, Math.round(2 * sStats.crystalMult));
+              score += bonusPts;
+              runCrystals += bonusCrys;
+              document.getElementById('hud-crystals').textContent = runCrystals.toLocaleString('en-US');
+              sound.playNearMiss();
+              showToast(`⚡ عبور میلی‌متری! +${bonusPts} امتیاز | +${bonusCrys} 💎`);
+            }
+          }
+        }
+
+        // Collision Check (Both Horizontal X AND Vertical Height Y!)
+        if (!obs.isGapMarker && obs.active && sameBranch && !isFallingIntoGap) {
+          const dz = Math.abs(obs.z - playerGroup.position.z);
+          const dx = Math.abs(obs.localX - playerGroup.position.x);
+          const hitXLimit = (obs.halfWidth + 0.22) * sStats.hitboxScale;
+          const clearedVertically = ballBottomY >= obs.topY - 0.12;
+
+          if (dz < hitThresholdZ && dx < hitXLimit && !clearedVertically) {
+            if (activePowerups.surge > 0) {
+              spawnBurst(obs.mesh.position.x, 0.8, obs.z, 0x34d399, 16, 1.2);
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              score += 30;
+              continue;
+            } else if (activePowerups.shield) {
+              activePowerups.shield = false;
+              updatePowerupHUD(sStats);
+              sound.playShieldBreak();
+              triggerHaptic(35);
+              shakeIntensity = 0.35;
+              spawnBurst(obs.mesh.position.x, 0.8, obs.z, 0x38bdf8, 20, 1.2);
+              scene.remove(obs.mesh);
+              obstacles.splice(i, 1);
+              showToast('حفاظ انرژی برخورد را خنثی کرد!');
+              continue;
+            } else {
+              triggerGameOver();
+              return;
+            }
+          }
+        }
+
+        if (obs.z > 16) {
+          scene.remove(obs.mesh);
+          obstacles.splice(i, 1);
+        }
+      }
+
+      // Update Collectibles (Crystals & Power-ups in 3D including airborne crystals!)
+      const magnetActive = activePowerups.magnet > 0 || sStats.autoMagnet;
+      for (let i = collectibles.length - 1; i >= 0; i--) {
+        const item = collectibles[i];
+        item.z += moveZ;
+        const tf = getRoadTransform(item.z, item.branchId);
+        const sameBranch = item.branchId === -1 || !inChosenFork || item.branchId === chosenBranch;
+
+        item.mesh.rotation.y += 3.2 * dt;
+        const bobY = item.baseY + Math.sin(now * 0.006 + i) * 0.14;
+
+        if (item.type === 'crystal' && magnetActive && sameBranch && item.z > -24 && item.z < 4) {
+          item.mesh.position.x += (playerGroup.position.x - item.mesh.position.x) * 11 * dt;
+          item.mesh.position.y += (playerGroup.position.y - item.mesh.position.y) * 11 * dt;
+          item.mesh.position.z = item.z;
+        } else {
+          item.mesh.position.set(item.localX + tf.x, bobY + tf.y, item.z);
+        }
+
+        if (item.halo) item.halo.rotation.x += 4 * dt;
+
+        if (sameBranch) {
+          const dx = Math.abs(item.mesh.position.x - playerGroup.position.x);
+          const dy = Math.abs(item.mesh.position.y - playerGroup.position.y);
+          const dz = Math.abs(item.mesh.position.z - playerGroup.position.z);
+
+          if (dx < 1.05 && dy < 1.15 && dz < 1.05) {
+            if (item.type === 'crystal') {
+              const gained = Math.max(1, Math.round(item.value * sStats.crystalMult));
+              runCrystals += gained;
+              score += 15 * scoreMultiplier;
+              document.getElementById('hud-crystals').textContent = runCrystals.toLocaleString('en-US');
+              sound.playCrystal();
+              triggerHaptic(10);
+              spawnBurst(item.mesh.position.x, item.mesh.position.y, item.mesh.position.z, item.value > 1 ? 0xfbbf24 : 0x00f2fe, 8, 0.7);
+            } else {
+              sound.playPowerup();
+              triggerHaptic(22);
+              const cfg = powerupConfigs[item.type];
+              spawnBurst(item.mesh.position.x, item.mesh.position.y, item.mesh.position.z, cfg.color, 16, 1.0);
+              showToast(cfg.label);
+
+              const durMult = sStats.powerupDurationMult;
+              if (item.type === 'shield') activePowerups.shield = true;
+              if (item.type === 'magnet') activePowerups.magnet = 8.0 * durMult;
+              if (item.type === 'double') activePowerups.double = 8.0 * durMult;
+              if (item.type === 'surge')  activePowerups.surge = 5.0 * durMult;
+              updatePowerupHUD(sStats);
+            }
+
+            scene.remove(item.mesh);
+            collectibles.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (item.z > 16) {
+          scene.remove(item.mesh);
+          collectibles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      updateDesktopControlLabels();
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.fov = camera.aspect >= 1 ? 56 : 68;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.fov = camera.aspect >= 1 ? 56 : 68;
+      camera.updateProjectionMatrix();
+      refreshMenuStats();
+      updateSettingsUI();
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
